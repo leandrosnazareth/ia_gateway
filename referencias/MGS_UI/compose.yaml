@@ -1,0 +1,11 @@
+name: mgs-ui
+services:
+  web:
+    build:
+      context: .
+      args:
+        PASTA: "${MGS_PASTA:-demo}"
+    image: "mgs-ui-${MGS_PASTA:-demo}:local"
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MGS_PORTA:-8081}:80"

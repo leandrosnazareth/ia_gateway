@@ -1,0 +1,101 @@
+schema: spec-driven
+
+context: |
+  Projeto: ia_gateway, plataforma corporativa de navegação restrita e governança
+  de uso de inteligência artificial. O produto tem um cliente desktop instalado
+  nas estações e um servidor central com portal do colaborador e administração.
+  Toda a documentação e os artefatos OpenSpec devem ser escritos em português
+  do Brasil. Preserve os identificadores e a estrutura exigidos pelo OpenSpec.
+
+  Arquitetura decidida pelo projeto:
+  - Desktop: Java 21, Maven Wrapper, JavaFX, FXML e CSS, com JxBrowser/Chromium
+    em adaptador próprio; empacotamento com jpackage para Windows 11 e Ubuntu
+    24.04. Não usar JavaFX WebView, JCEF ou Electron como navegador de produção.
+  - Servidor: monólito modular Java 21 com Spring Boot, MVC, Thymeleaf,
+    JavaScript puro, Spring Security, Spring Data JPA, Flyway e PostgreSQL.
+  - Identidade: Keycloak, OIDC e integração planejada com AD. Separar
+    autenticação, autorização por recurso e confiança no dispositivo.
+  - Inferência empresarial: serviço Java único encaminhando pelo LiteLLM;
+    Gemini corporativo e Llama/Ollama local são destinos independentes. Não
+    permitir fallback do destino local para nuvem.
+  - Operação: Docker Compose com perfis e configuração explícita de Nginx,
+    servidor, PostgreSQL, Keycloak, LiteLLM e Ollama. Fixar versões; não usar
+    tags de imagem `latest`.
+  - Organização alvo: `mgs-ai-desktop/`, `mgs-ai-server/`, `infra/`, `scripts/`
+    e `docs/`. Preservar a implementação existente e evoluir por incrementos.
+
+  Segurança e governança:
+  - Negação por padrão. O servidor valida usuário, grupo, dispositivo, destino,
+    modelo, agente e propriedade do recurso em cada operação.
+  - Mensagens e anexos destinados a qualquer rota externa passam por análise
+    local antes de sair. A única exceção à análise de sensibilidade é um destino
+    local homologado, identificado no servidor pela rota e modelo efetivos.
+    Limites, inspeção de arquivos, autorização, créditos e auditoria continuam
+    aplicáveis ao destino local.
+  - Conteúdo bloqueado não deve ser registrado. Não colocar conteúdo, credenciais,
+    tokens, cookies ou segredos em logs, exemplos, artefatos ou histórico Git.
+  - IA pessoal, site original e API oficial são modos distintos. Não presumir
+    que assinatura de interface web inclua crédito de API; não reutilizar sessão
+    ou credenciais do site para chamadas de API. Canais sem cobertura de inspeção
+    e auditoria permanecem indisponíveis em produção.
+  - Usar apenas dados fictícios em desenvolvimento e testes. Adaptadores e
+    provedores simulados são estritamente de desenvolvimento/teste e nunca
+    podem declarar integração real ou sucesso de produção.
+  - Não executar publicação, alterações em rede corporativa ou AD real, chamadas
+    a provedores pagos ou operações destrutivas em ambientes reais sem autorização.
+
+  Direção de produto e experiência:
+  - O nome do sistema é `ia_gateway`. A administração abre dentro do navegador.
+  - Usar como referência visual local o MGS UI 1.0 e o protótipo ia_gateway v6,
+    quando disponíveis. Manter estilos de página separados dos componentes
+    compartilhados e não carregar o roteador da demonstração em páginas Thymeleaf.
+  - A barra e o conteúdo do navegador pertencem ao desktop/JxBrowser; não
+    duplicar a barra em HTML. Permissões demonstrativas nunca são fonte de
+    verdade em produção.
+
+  A especificação de produto está em `PROMPT_MGS_AI.md`. Suas fases 00 a 13 e
+  critérios de aceite são a referência para decompor mudanças. Registrar em
+  cada mudança quais fases/requisitos cobre, dependências externas, evidências
+  obtidas e pendências. Diferenciar claramente comportamento implementado,
+  simulado, ainda não verificado e bloqueado por dependência/licença.
+
+rules:
+  proposal:
+    - Declare o resultado para o usuário, o escopo e o que fica fora da mudança.
+    - Relacione a mudança às fases e aos critérios de aceite do PROMPT_MGS_AI.md.
+    - Identifique dependências de licença, infraestrutura, credenciais ou
+      homologação externa sem presumir que estejam disponíveis.
+  specs:
+    - Escreva requisitos observáveis e cenários verificáveis, incluindo casos
+      negativos de autorização, privacidade e falha quando forem pertinentes.
+    - Explicite a diferença entre IA pessoal, Gemini corporativo e Llama local
+      sempre que o comportamento variar por destino.
+    - Não transformar uma simulação ou canal pendente em capacidade de produção.
+  design:
+    - Respeite as decisões arquiteturais do contexto e mantenha fronteiras entre
+      desktop, servidor, gateway de inferência e provedores.
+    - Descreva fluxos de dados, limites de confiança, autorização e tratamento
+      de falhas; identifique o que depende de infraestrutura empresarial.
+    - Isole integrações proprietárias ou externas atrás de adaptadores e não
+      inclua segredos nem conteúdo real.
+  tasks:
+    - Divida o trabalho em incrementos revisáveis, identificando fase, requisito
+      de aceite e dependências relevantes.
+    - Inclua testes ou evidências para os critérios afetados e declare como
+      separar resultados simulados de integrações reais verificadas.
+    - Marque explicitamente bloqueios externos; não represente trabalho não
+      executado como concluído.
+
+operations:
+  apply:
+    guidance:
+      - Preserve mudanças preexistentes e inspecione o estado do repositório
+        antes de editar arquivos.
+      - Implemente somente o escopo aprovado da mudança e registre comandos,
+        resultados e limitações sem expor conteúdo protegido.
+      - Não executar testes sem solicitação do usuário, salvo quando uma
+        instrução explícita do escopo ativo exigir verificação.
+  archive:
+    guidance:
+      - Arquive somente mudanças concluídas e confira os artefatos e o estado
+        do repositório antes de finalizar.

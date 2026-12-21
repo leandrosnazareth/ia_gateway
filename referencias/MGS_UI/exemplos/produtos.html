@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Produtos · MGS</title>
+  <link rel="stylesheet" href="../base/css/admin.css" th:href="@{/mgs/css/admin.css}">
+  <link rel="stylesheet" href="../base/css/ui.css" th:href="@{/mgs/css/ui.css}">
+  <link rel="stylesheet" href="../base/css/tema.css" th:href="@{/mgs/css/tema.css}">
+</head>
+<body>
+  <div id="cover"></div>
+  <aside id="side" aria-label="Menu">
+    <div class="brand">
+      <img src="../base/marca.svg" th:src="@{/mgs/marca.svg}" width="36" height="40" alt="">
+      <div>MGS<span> UI</span></div>
+    </div>
+    <nav>
+      <div class="cap">Gestão</div>
+      <a href="produtos.html" th:href="@{/produtos}" aria-current="page">Produtos</a>
+    </nav>
+  </aside>
+  <div class="main">
+    <header>
+      <div class="row">
+        <button type="button" id="menu" aria-controls="side" aria-expanded="false">Menu</button>
+        <span class="crumb mut">Gestão /</span><b>Produtos</b>
+      </div>
+    </header>
+    <main>
+      <div class="title"><div><h1>Produtos</h1><p>Posição de estoque</p></div></div>
+      <section class="box">
+        <h2>Itens cadastrados</h2>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>Código</th><th>Produto</th><th>Quantidade</th></tr></thead>
+            <tbody>
+              <tr th:each="item : ${produtos}">
+                <td th:text="${item.id}">1</td>
+                <td th:text="${item.nome}">Monitor</td>
+                <td th:text="${item.quantidade}">12</td>
+              </tr>
+              <tr th:if="${#lists.isEmpty(produtos)}">
+                <td colspan="3" class="empty" hidden th:hidden="${false}">Nenhum produto cadastrado.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script>
+    const menu = document.getElementById('menu')
+    const cover = document.getElementById('cover')
+    function openMenu(state) {
+      document.getElementById('side').classList.toggle('show', state)
+      cover.classList.toggle('veil', state)
+      menu.setAttribute('aria-expanded', String(state))
+    }
+    menu.onclick = () => openMenu(true)
+    cover.onclick = () => openMenu(false)
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') openMenu(false) })
+  </script>
+</body>
+</html>

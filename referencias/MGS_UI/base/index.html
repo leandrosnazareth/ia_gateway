@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101f3c">
+  <title>Meu sistema</title>
+  <link rel="icon" href="marca.svg">
+  <link rel="stylesheet" href="css/admin.css">
+  <link rel="stylesheet" href="css/ui.css">
+  <link rel="stylesheet" href="css/tema.css">
+  <script defer src="js/ui.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+  <noscript>Habilite o JavaScript para acessar o sistema.</noscript>
+  <div id="layout">
+    <a class="skip" href="#out">Ir para o conteúdo</a>
+    <div id="cover" data-do="hideMenu"></div>
+    <aside id="side" aria-label="Navegação principal"></aside>
+    <div class="main">
+      <header id="top"></header>
+      <main id="out" tabindex="-1"></main>
+    </div>
+  </div>
+  <div id="standalone" hidden></div>
+  <dialog id="modal" aria-labelledby="modalTitle"></dialog>
+  <div class="toast hidden" role="status" id="toast"></div>
+</body>
+</html>
