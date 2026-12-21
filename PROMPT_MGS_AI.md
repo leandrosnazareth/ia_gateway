@@ -30,12 +30,12 @@ Use a identidade visual do ia_gateway v6 e o sistema de componentes do MGS UI 1.
 
 ## Decisões de arquitetura
 
-- **Desktop** — Java 21, Maven Wrapper, JavaFX, FXML, CSS, JxBrowser com Chromium, empacotamento por jpackage para Windows 11 e Ubuntu 24.04. Instalação nas estações. Não usar JavaFX WebView, JCEF ou Electron como navegador de produção.
+- **Desktop** — Java 21, Maven Wrapper, JavaFX, FXML, CSS e JCEF com Chromium, empacotamento por jpackage para Windows 11 e Ubuntu 24.04. Instalação nas estações. Integrar o componente Swing do JCEF à moldura JavaFX por `SwingNode`, mantendo o trabalho de cada toolkit em sua thread. Não usar JavaFX WebView, JxBrowser ou Electron como navegador de produção. Fixar versões do JCEF/CEF e registrar licenças, origem dos artefatos, atualização do Chromium e compatibilidade nativa por plataforma.
 - **Servidor** — monólito modular em Java 21, Spring Boot, Spring MVC, Thymeleaf, JavaScript puro, Spring Security, Spring Data JPA, Flyway e PostgreSQL. Chat próprio inspirado no LibreChat. Não instalar LibreChat nem MongoDB.
 - **Identidade** — Keycloak integrado ao AD e OIDC. Spring Security no servidor. Separar autenticação do colaborador, autorização por recurso e confiança no dispositivo.
 - **IA** — Spring AI como adaptador preferencial de chat e streaming. Toda inferência administrada deve passar pelo LiteLLM. Se houver incompatibilidade de um recurso, encapsular cliente HTTP compatível atrás da mesma interface, sempre apontando para o gateway. Gemini corporativo e Llama via Ollama são destinos independentes.
 - **Operação** — Docker Compose com Nginx, servidor, PostgreSQL, Keycloak, LiteLLM e Ollama configuráveis por perfil. Reutilizar serviços corporativos existentes quando configurados. Um servidor PostgreSQL pode hospedar bancos lógicos e usuários separados por serviço. Nada de compartilhar tabelas entre aplicações.
-- **Organização** — em repositório vazio, crie `mgs-ai-desktop/`, `mgs-ai-server/`, `infra/`, `scripts/` e `docs/` na mesma raiz. Os dois projetos devem poder ser construídos e versionados separadamente. Evite dependência do servidor nos binários do JxBrowser. Pacote Java sugerido `br.com.mgs.ai`. Organize cada domínio por funcionalidade.
+- **Organização** — em repositório vazio, crie `mgs-ai-desktop/`, `mgs-ai-server/`, `infra/`, `scripts/` e `docs/` na mesma raiz. Os dois projetos devem poder ser construídos e versionados separadamente. Evite dependência do servidor nos binários nativos do JCEF. Pacote Java sugerido `br.com.mgs.ai`. Organize cada domínio por funcionalidade.
 - Escolha versões estáveis compatíveis entre si. Confirme no Maven e nas documentações oficiais os BOMs, repositórios, métodos e configurações antes de codificar. Fixe versões e registre a matriz em `docs/VERSOES.md`. Não use imagens com tag latest. Registre as exigências de licença e atualização do Chromium.
 
 ## Regras que devem orientar todas as fases
@@ -63,7 +63,7 @@ Para os sites pessoais, a autorização depende de prova de cobertura dos canais
 ### Fase 00 — Inventário e provas de viabilidade
 
 1. Mapeie o protótipo em uma matriz de tela, ação, regra, fonte de dados e teste. Identifique diferenças entre a demonstração e o produto. Documente os fluxos de dados e fronteiras de confiança em `docs/ARQUITETURA.md`.
-2. Faça duas provas pequenas. A primeira abre uma página interna no JxBrowser via JavaFX e testa navegação permitida e negada. A segunda usa uma página de teste controlada e um receptor local que mede se algum conteúdo restrito chegou antes da liberação.
+2. Faça duas provas pequenas. A primeira abre uma página interna no JCEF integrado à janela JavaFX e testa navegação permitida e negada. A segunda usa uma página de teste controlada e um receptor local que mede se algum conteúdo restrito chegou antes da liberação.
 3. Verifique, em laboratório, digitação, colagem, arraste, upload automático na seleção, requisições em segundo plano, iframes, redirecionamentos, WebSockets, áudio e compartilhamento de tela. Registre o que pode ser controlado e desative canais sem cobertura. Não use dados reais.
 4. Registre em `docs/DECISOES.md` os modos de IA pessoal, a integração OIDC e a separação entre desktop e servidor. Apresente uma matriz por provedor com estados testado, pendente e bloqueado.
 
@@ -94,12 +94,12 @@ Para os sites pessoais, a autorização depende de prova de cobertura dos canais
 
 **Aceite** — testar sessão expirada, dispositivo suspenso, reutilização de código, troca de perfil, acesso direto sem autorização e revogação durante sessão ativa. No logout, os dados da sessão anterior não ficam disponíveis ao próximo usuário.
 
-### Fase 04 — Navegador JavaFX e JxBrowser
+### Fase 04 — Navegador JavaFX e JCEF
 
-1. Implemente login, tela inicial, atalhos, abas independentes, voltar, avançar, atualizar, início, fechar aba, perfil, saldo, administração e sair. Use JavaFX para a moldura e JxBrowser para o conteúdo. Não bloqueie a thread gráfica.
+1. Implemente login, tela inicial, atalhos, abas independentes, voltar, avançar, atualizar, início, fechar aba, perfil, saldo, administração e sair. Use JavaFX para a moldura e JCEF para o conteúdo, integrado por `SwingNode`; respeite a thread do JavaFX e a Event Dispatch Thread do Swing.
 2. Restrinja destinos por origem, esquema, host e porta. Verifique URLs finais, pop-ups, redirecionamentos, downloads, permissões de câmera, microfone, clipboard e esquemas de arquivo. Separe os contextos de navegação do portal e das páginas externas. Não exponha uma ponte Java privilegiada a sites de terceiros.
 3. Aplique políticas versionadas obtidas do servidor. Negue novos envios com política inválida ou autorização não verificável. Encerre recursos nativos ao fechar abas e a aplicação.
-4. Isole a integração proprietária em um adaptador. Configure a licença pelo mecanismo autorizado da TeamDev, sem gravar a chave no Git ou em logs. Documente atualização e distribuição autorizada por plataforma.
+4. Isole a integração JCEF/CEF em um adaptador. Documente as licenças dos componentes incluídos, a origem e integridade dos artefatos, as atualizações do Chromium e a distribuição nativa autorizada por plataforma. Não introduza chaves comerciais no Git ou em logs.
 
 **Aceite** — testes com adaptador simulado e prova com Chromium real separadamente. Validar abas, isolamento, retomada após falha, bloqueio de destino, saída e abertura do painel no próprio navegador.
 

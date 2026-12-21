@@ -8,9 +8,10 @@ context: |
   do Brasil. Preserve os identificadores e a estrutura exigidos pelo OpenSpec.
 
   Arquitetura decidida pelo projeto:
-  - Desktop: Java 21, Maven Wrapper, JavaFX, FXML e CSS, com JxBrowser/Chromium
-    em adaptador próprio; empacotamento com jpackage para Windows 11 e Ubuntu
-    24.04. Não usar JavaFX WebView, JCEF ou Electron como navegador de produção.
+  - Desktop: Java 21, Maven Wrapper, JavaFX, FXML e CSS, com JCEF/Chromium
+    encapsulado em adaptador próprio e integrado à moldura JavaFX via SwingNode;
+    empacotamento com jpackage para Windows 11 e Ubuntu 24.04. Não usar JavaFX
+    WebView, JxBrowser ou Electron como navegador de produção.
   - Servidor: monólito modular Java 21 com Spring Boot, MVC, Thymeleaf,
     JavaScript puro, Spring Security, Spring Data JPA, Flyway e PostgreSQL.
   - Identidade: Keycloak, OIDC e integração planejada com AD. Separar
@@ -23,6 +24,7 @@ context: |
     tags de imagem `latest`.
   - Organização alvo: `mgs-ai-desktop/`, `mgs-ai-server/`, `infra/`, `scripts/`
     e `docs/`. Preservar a implementação existente e evoluir por incrementos.
+    Não acoplar o servidor aos binários nativos do JCEF.
 
   Segurança e governança:
   - Negação por padrão. O servidor valida usuário, grupo, dispositivo, destino,
@@ -49,9 +51,9 @@ context: |
   - Usar como referência visual local o MGS UI 1.0 e o protótipo ia_gateway v6,
     quando disponíveis. Manter estilos de página separados dos componentes
     compartilhados e não carregar o roteador da demonstração em páginas Thymeleaf.
-  - A barra e o conteúdo do navegador pertencem ao desktop/JxBrowser; não
-    duplicar a barra em HTML. Permissões demonstrativas nunca são fonte de
-    verdade em produção.
+  - A barra do navegador pertence ao desktop/JavaFX e o conteúdo web ao JCEF;
+    não duplicar a barra em HTML. Permissões demonstrativas nunca são fonte
+    de verdade em produção.
 
   A especificação de produto está em `PROMPT_MGS_AI.md`. Suas fases 00 a 13 e
   critérios de aceite são a referência para decompor mudanças. Registrar em
