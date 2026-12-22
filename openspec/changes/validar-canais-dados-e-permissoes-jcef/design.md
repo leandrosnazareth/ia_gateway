@@ -11,6 +11,7 @@ A prova atual usa um servidor HTTP local, marcadores sintéticos, contadores sem
 - Ampliar o harness sem adicionar tráfego externo, dados reais ou dependências de provedores.
 - Medir cada canal de forma independente no Chromium real e classificar evidência observável.
 - Manter recursos de mídia negados e canais sem controle verificável indisponíveis.
+- Registrar o bypass WebSocket observado como impeditivo de aprovação para produção, sem alegar que o adaptador o bloqueou.
 
 **Non-Goals:**
 
@@ -24,11 +25,13 @@ A prova atual usa um servidor HTTP local, marcadores sintéticos, contadores sem
 
 2. **Separar execução automatizada de evidência interativa.** O smoke automatiza fluxos que não exigem interação nativa. Digitação, clipboard, arraste e seletor de arquivos só serão considerados cobertos quando houver uma ação real ou callback nativo observável no Windows; disparar eventos DOM não basta. Quando a sessão gráfica ou API do JCEF não permitir medição confiável, documentar “sem evidência” e manter o canal indisponível.
 
-3. **Negar mídia por padrão.** Solicitações de microfone, câmera e captura de tela serão provocadas com a página local, e o adaptador deverá negar a permissão sem iniciar uma captura. A prova registra somente tipo e decisão. Não solicitará acesso físico nem guardará amostras.
+3. **Não solicitar mídia sem uma negação configurada.** A prova verifica primeiro se a binding aceita configurar preferências de bloqueio. Só quando essa configuração puder ser confirmada são exercitados microfone e câmera; captura de tela requer gesto real e fica em roteiro interativo. Se a configuração não for suportada, nenhuma solicitação de hardware é feita e os canais ficam sem evidência e sem aprovação para produção.
 
 4. **Medir resultado sem registrar conteúdo.** Receptores validam apenas se houve tentativa e quantas mensagens/bytes atravessaram o limite; os corpos são descartados sem log, arquivo ou retorno de conteúdo. Marcadores aleatórios de teste não incluem valores pessoais.
 
 5. **Classificar os resultados sem inferência otimista.** Cada canal recebe estado `controlado`, `bloqueado` ou `sem evidência`, junto à plataforma e versão testadas. Ausência de callback, timeout ou falha do harness não equivale a bloqueio. A matriz do README deixa explícito que evidência Windows não comprova Ubuntu.
+
+6. **Tratar o WebSocket observado como bypass.** No JCEF 152, o smoke real confirmou que o handshake WebSocket chega ao receptor sem callback Java de bloqueio. A change registra esse resultado como não suportado e impede a aprovação do navegador para produção. Bloqueio estrutural por proxy ou integração nativa fica fora deste incremento e exige uma decisão arquitetural própria.
 
 Alternativas consideradas: usar mocks para todas as interações (rejeitado porque não demonstra comportamento do Chromium real); enviar dados para um serviço remoto (rejeitado por privacidade e reprodutibilidade); inferir bloqueio por ausência de erro na página (rejeitado porque não comprova o que o receptor recebeu).
 

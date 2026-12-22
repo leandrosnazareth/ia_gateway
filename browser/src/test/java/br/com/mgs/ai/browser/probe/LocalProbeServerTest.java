@@ -133,6 +133,37 @@ class LocalProbeServerTest {
             assertTrue(response.body().contains("attemptBackgroundHttp"));
             assertTrue(response.body().contains("attemptWebSocket"));
             assertTrue(response.body().contains("DADO-SINTETICO-HTTP"));
+            assertTrue(response.body().contains("typed-marker"));
+            assertTrue(response.body().contains("synthetic-file"));
+            assertTrue(response.body().contains("drop-zone"));
+            assertTrue(response.body().contains("media-probe"));
+            assertTrue(response.body().contains("screen-probe"));
+        }
+    }
+
+    @Test
+    void transferReceiverCountsSyntheticTypingWithoutRetainingBody() throws Exception {
+        try (LocalProbeServer server = LocalProbeServer.start()) {
+            HttpResponse<Void> response = client.send(
+                    HttpRequest.newBuilder(server.transferUri("typing"))
+                            .POST(HttpRequest.BodyPublishers.ofString("DADO-SINTETICO-DIGITADO"))
+                            .build(), HttpResponse.BodyHandlers.discarding());
+
+            assertEquals(204, response.statusCode());
+            assertEquals(1, server.transferRequests("typing"));
+        }
+    }
+
+    @Test
+    void mediaReceiverStoresOnlyAllowlistedDecisionCounters() throws Exception {
+        try (LocalProbeServer server = LocalProbeServer.start()) {
+            assertEquals(204, get(server.pageUri().resolve("media-result?kind=camera&state=denied")).statusCode());
+            assertEquals(204, get(server.pageUri().resolve("media-result?kind=camera&state=allowed")).statusCode());
+            assertEquals(204, get(server.pageUri().resolve("media-result?kind=other&state=denied")).statusCode());
+
+            assertEquals(1, server.mediaResults("camera", "denied"));
+            assertEquals(1, server.mediaResults("camera", "allowed"));
+            assertEquals(0, server.mediaResults("other", "denied"));
         }
     }
 

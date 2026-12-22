@@ -1,12 +1,14 @@
 package br.com.mgs.ai.browser.engine;
 
 import java.awt.BorderLayout;
+import java.awt.event.KeyEvent;
 import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.net.URI;
 import java.util.Locale;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Vector;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.Set;
@@ -16,6 +18,7 @@ import me.friwi.jcefmaven.CefAppBuilder;
 import org.cef.CefApp;
 import org.cef.CefClient;
 import org.cef.browser.CefBrowser;
+import org.cef.browser.CefRequestContext;
 import org.cef.handler.CefLifeSpanHandlerAdapter;
 import org.cef.handler.CefLoadHandlerAdapter;
 import org.cef.handler.CefRequestHandlerAdapter;
@@ -37,6 +40,9 @@ public final class JcefBrowserEngine implements BrowserEngine {
         DOWNLOAD_DENIED,
         BLOCKED_BACKGROUND_HTTP,
         BLOCKED_WEBSOCKET,
+        FILE_DIALOG_DENIED,
+        DRAG_CANCELLED,
+        CLIPBOARD_PASTE_CANCELLED,
         UNSAFE_SCHEME_OPENED
     }
 
@@ -50,6 +56,7 @@ public final class JcefBrowserEngine implements BrowserEngine {
     private final CountDownLatch firstMainFrameLoad = new CountDownLatch(1);
     private final Map<ProbeEvent, CountDownLatch> probeEvents = new EnumMap<>(ProbeEvent.class);
     private final Set<ProbeEvent> observedProbeEvents = ConcurrentHashMap.newKeySet();
+    private final Map<String, String> mediaPermissionEvidence;
 
     public JcefBrowserEngine(NavigationPolicy policy) throws Exception {
         this.policy = policy;
@@ -176,6 +183,43 @@ public final class JcefBrowserEngine implements BrowserEngine {
                 return true;
             }
         });
+        cefClient.addDialogHandler(new org.cef.handler.CefDialogHandler() {
+            @Override
+            public boolean onFileDialog(CefBrowser browser,
+                                        org.cef.handler.CefDialogHandler.FileDialogMode mode,
+                                        String title, String defaultFilePath,
+                                        Vector<String> acceptFilters, Vector<String> acceptExtensions,
+                                        Vector<String> acceptDescriptions,
+                                        org.cef.callback.CefFileDialogCallback callback) {
+                observe(ProbeEvent.FILE_DIALOG_DENIED);
+                callback.Cancel();
+                return true;
+            }
+        });
+        cefClient.addDragHandler((browser, dragData, mask) -> {
+            observe(ProbeEvent.DRAG_CANCELLED);
+            return true;
+        });
+        cefClient.addKeyboardHandler(new org.cef.handler.CefKeyboardHandler() {
+            @Override
+            public boolean onPreKeyEvent(CefBrowser browser,
+                                         org.cef.handler.CefKeyboardHandler.CefKeyEvent event,
+                                         org.cef.misc.BoolRef isKeyboardShortcut) {
+                boolean paste = event.type == org.cef.handler.CefKeyboardHandler.CefKeyEvent.EventType.KEYEVENT_RAWKEYDOWN
+                        && (((event.modifiers & 2) != 0 && event.windows_key_code == KeyEvent.VK_V)
+                        || ((event.modifiers & 1) != 0 && event.windows_key_code == KeyEvent.VK_INSERT));
+                if (paste) {
+                    observe(ProbeEvent.CLIPBOARD_PASTE_CANCELLED);
+                }
+                return paste;
+            }
+
+            @Override
+            public boolean onKeyEvent(CefBrowser browser,
+                                      org.cef.handler.CefKeyboardHandler.CefKeyEvent event) {
+                return false;
+            }
+        });
         cefClient.addLoadHandler(new CefLoadHandlerAdapter() {
             @Override
             public void onLoadStart(CefBrowser browser, org.cef.browser.CefFrame frame,
@@ -212,6 +256,7 @@ public final class JcefBrowserEngine implements BrowserEngine {
         } else {
             SwingUtilities.invokeAndWait(this.cefBrowser::createImmediately);
         }
+        this.mediaPermissionEvidence = configureMediaDenials();
         this.component = createSwingComponent(cefBrowser);
     }
 
@@ -269,6 +314,42 @@ public final class JcefBrowserEngine implements BrowserEngine {
 
     public boolean observed(ProbeEvent event) {
         return observedProbeEvents.contains(event);
+    }
+
+    public Map<String, String> mediaPermissionEvidence() {
+        return mediaPermissionEvidence;
+    }
+
+    public boolean mediaCapturePreferencesBlocked() {
+        return "configured".equals(mediaPermissionEvidence.get("camera"))
+                && "configured".equals(mediaPermissionEvidence.get("microphone"));
+    }
+
+    public void requestMediaProbe() {
+        cefBrowser.executeJavaScript("attemptMedia()", cefBrowser.getURL(), 0);
+    }
+
+    private static Map<String, String> configureMediaDenials()
+            throws InvocationTargetException, InterruptedException {
+        AtomicReference<Map<String, String>> evidence = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            CefRequestContext context = CefRequestContext.getGlobalContext();
+            Map<String, String> outcomes = new java.util.LinkedHashMap<>();
+            Map<String, String> preferences = Map.of(
+                    "camera", "profile.default_content_setting_values.media_stream_camera",
+                    "microphone", "profile.default_content_setting_values.media_stream_mic",
+                    "screen", "profile.default_content_setting_values.display_capture");
+            preferences.forEach((resource, preference) -> {
+                if (!context.canSetPreference(preference)) {
+                    outcomes.put(resource, "unsupported");
+                    return;
+                }
+                String error = context.setPreference(preference, 2);
+                outcomes.put(resource, error == null || error.isBlank() ? "configured" : "failed");
+            });
+            evidence.set(Map.copyOf(outcomes));
+        });
+        return evidence.get();
     }
 
     private void observe(ProbeEvent event) {

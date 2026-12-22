@@ -9,6 +9,7 @@ A prova atual do JCEF ainda não mede se conteúdo da página pode sair por inte
 - Estender o harness local com casos sintéticos para digitação, clipboard, arraste, seleção de arquivo/upload, requisições em segundo plano e WebSocket.
 - Verificar solicitações de áudio, câmera e captura de tela; documentar o resultado observável de cada permissão no JCEF real.
 - Registrar para cada canal o comportamento observado e o estado: controlado, bloqueado ou sem evidência; canais sem controle comprovado permanecem indisponíveis.
+- Registrar o bypass WebSocket já observado no JCEF 152 como canal não suportado e impedir que a prova seja considerada aprovada para produção enquanto não houver controle verificável.
 - Manter todos os destinos em loopback, usar conteúdo fictício e não registrar valores digitados, conteúdo do clipboard ou bytes de arquivos.
 - Atualizar testes, smoke test e README com evidência do Windows/JCEF e pendências de plataforma.
 

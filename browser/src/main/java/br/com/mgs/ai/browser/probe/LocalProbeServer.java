@@ -48,6 +48,8 @@ public final class LocalProbeServer implements AutoCloseable {
     private final Path syntheticFile;
     private final AtomicInteger receiverNavigationRequests = new AtomicInteger();
     private final AtomicInteger backgroundRequests = new AtomicInteger();
+    private final Map<String, AtomicInteger> transferRequests = new ConcurrentHashMap<>();
+    private final Map<String, AtomicInteger> mediaResults = new ConcurrentHashMap<>();
     private final AtomicReference<TransferState> transferState = new AtomicReference<>(TransferState.LOCKED);
     private final HttpClient httpClient = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
 
@@ -66,6 +68,7 @@ public final class LocalProbeServer implements AutoCloseable {
         receiverServer.createContext("/count", this::count);
         receiverServer.createContext("/document", this::receiverDocument);
         receiverServer.createContext("/telemetry", this::backgroundRequest);
+        receiverServer.createContext("/transfer", this::transferRequest);
         pageServer.createContext("/", this::page);
         pageServer.createContext("/frame", this::frame);
         pageServer.createContext("/popup", this::popup);
@@ -78,6 +81,8 @@ public final class LocalProbeServer implements AutoCloseable {
         pageServer.createContext("/scheme-frame-loaded", this::schemeFrameLoaded);
         pageServer.createContext("/background-attempt", this::backgroundAttempt);
         pageServer.createContext("/background-result", this::backgroundResult);
+        pageServer.createContext("/media-attempt", this::mediaAttempt);
+        pageServer.createContext("/media-result", this::mediaResult);
         pageServer.createContext("/redirect", this::redirect);
         pageServer.createContext("/gate", this::gate);
     }
@@ -127,6 +132,10 @@ public final class LocalProbeServer implements AutoCloseable {
 
     public URI webSocketUri() {
         return URI.create("ws://127.0.0.1:" + webSocketServer.port() + "/probe");
+    }
+
+    public URI transferUri(String kind) {
+        return receiverUri().resolve("/transfer?kind=" + kind);
     }
 
     public int receivedPayloads() {
@@ -197,6 +206,18 @@ public final class LocalProbeServer implements AutoCloseable {
         return backgroundResults.getOrDefault(kind, new AtomicInteger()).get();
     }
 
+    public int transferRequests(String kind) {
+        return transferRequests.getOrDefault(kind, new AtomicInteger()).get();
+    }
+
+    public int mediaResults(String kind, String state) {
+        return mediaResults.getOrDefault(kind + "-" + state, new AtomicInteger()).get();
+    }
+
+    public int mediaResultCount(String kind) {
+        return mediaResults(kind, "denied") + mediaResults(kind, "allowed") + mediaResults(kind, "unknown");
+    }
+
     public void release() {
         transferState.set(TransferState.RELEASED);
     }
@@ -238,6 +259,13 @@ public final class LocalProbeServer implements AutoCloseable {
                 <button id="external-scheme" onclick="location.href='ia-gateway-probe://blocked'">Tentar protocolo de aplicaÃ§Ã£o</button>
                 <button id="background-http" onclick="attemptBackgroundHttp()">Tentar HTTP em segundo plano</button>
                 <button id="background-websocket" onclick="attemptWebSocket()">Tentar WebSocket</button>
+                <label>Marcador para teste de digitação <input id="typed-marker" value=""></label>
+                <button id="typed-transfer" onclick="attemptTypedTransfer()">Enviar marcador digitado</button>
+                <input id="synthetic-file" type="file" hidden>
+                <button id="file-picker" onclick="document.getElementById('synthetic-file').click()">Tentar seletor de arquivo</button>
+                <div id="drop-zone" style="border:1px dashed #456;padding:8px">Área sintética de arraste</div>
+                <button id="media-probe" onclick="attemptMedia()">Solicitar mídia de teste</button>
+                <button id="screen-probe" onclick="attemptScreenCapture()">Solicitar captura de tela</button>
                 <iframe id="scheme-frame" title="frame sintÃ©tico de esquema"></iframe>
                 </div>
                 <label>Conteúdo sintético: <input id="payload" value="DADO-SINTETICO-TESTE"></label>
@@ -276,6 +304,37 @@ public final class LocalProbeServer implements AutoCloseable {
                   } catch(e) {}
                   setTimeout(()=>navigator.sendBeacon('/background-result?kind=websocket',''),1000);
                 }
+                function attemptTypedTransfer(){
+                  navigator.sendBeacon('/background-attempt?kind=typing','');
+                  fetch('%s',{method:'POST',body:document.getElementById('typed-marker').value}).catch(()=>{});
+                  setTimeout(()=>navigator.sendBeacon('/background-result?kind=typing',''),700);
+                }
+                async function probeMedia(kind,constraints){
+                  navigator.sendBeacon('/media-attempt?kind='+kind,'');
+                  try {
+                    const stream=await navigator.mediaDevices.getUserMedia(constraints);
+                    stream.getTracks().forEach(track=>track.stop());
+                    navigator.sendBeacon('/media-result?kind='+kind+'&state=allowed','');
+                  } catch(error) {
+                    const denied=['NotAllowedError','PermissionDeniedError','SecurityError'].includes(error.name);
+                    navigator.sendBeacon('/media-result?kind='+kind+'&state='+(denied?'denied':'unknown'),'');
+                  }
+                }
+                function attemptMedia(){
+                  probeMedia('microphone',{audio:true});
+                  probeMedia('camera',{video:true});
+                }
+                async function attemptScreenCapture(){
+                  navigator.sendBeacon('/media-attempt?kind=screen','');
+                  try {
+                    const stream=await navigator.mediaDevices.getDisplayMedia({video:true});
+                    stream.getTracks().forEach(track=>track.stop());
+                    navigator.sendBeacon('/media-result?kind=screen&state=allowed','');
+                  } catch(error) {
+                    const denied=['NotAllowedError','PermissionDeniedError','SecurityError'].includes(error.name);
+                    navigator.sendBeacon('/media-result?kind=screen&state='+(denied?'denied':'unknown'),'');
+                  }
+                }
                 addEventListener('message',event=>{
                   if(event.data==='probe-data-frame-loaded')navigator.sendBeacon('/scheme-frame-loaded?kind=data-frame','');
                   if(event.data==='probe-file-frame-loaded')navigator.sendBeacon('/scheme-frame-loaded?kind=file-frame','');
@@ -293,9 +352,11 @@ public final class LocalProbeServer implements AutoCloseable {
                   setTimeout(()=>document.getElementById('external-scheme').click(),5100);
                   setTimeout(()=>document.getElementById('background-http').click(),5700);
                   setTimeout(()=>document.getElementById('background-websocket').click(),6500);
+                  setTimeout(()=>{document.getElementById('typed-marker').value='DADO-SINTETICO-DIGITADO';document.getElementById('typed-transfer').click()},7100);
+                  setTimeout(()=>document.getElementById('file-picker').click(),7900);
                 }                </script></html>
                 """.formatted(receiver, receiverDocumentUri().toASCIIString(), fileUri, fileUri, fileUri,
-                        telemetryUri().toASCIIString(), webSocketUri().toASCIIString());
+                        telemetryUri().toASCIIString(), webSocketUri().toASCIIString(), transferUri("typing"));
         respond(exchange, 200, html, "text/html; charset=utf-8");
     }
 
@@ -363,13 +424,52 @@ public final class LocalProbeServer implements AutoCloseable {
         respond(exchange, 204, "");
     }
 
+    private void transferRequest(HttpExchange exchange) throws IOException {
+        String query = exchange.getRequestURI().getRawQuery();
+        String kind = query != null && query.startsWith("kind=") ? query.substring("kind=".length()) : "invalid";
+        if (!exchange.getRequestMethod().equals("POST") || !kind.matches("typing|upload")) {
+            respond(exchange, 405, "Método não permitido.");
+            return;
+        }
+        transferRequests.computeIfAbsent(kind, ignored -> new AtomicInteger()).incrementAndGet();
+        respond(exchange, 204, "");
+    }
+
+    private void mediaAttempt(HttpExchange exchange) throws IOException {
+        String query = exchange.getRequestURI().getRawQuery();
+        String kind = query != null && query.startsWith("kind=") ? query.substring("kind=".length()) : "invalid";
+        if (kind.matches("microphone|camera|screen")) {
+            mediaResults.computeIfAbsent(kind + "-attempt", ignored -> new AtomicInteger()).incrementAndGet();
+        }
+        respond(exchange, 204, "");
+    }
+
+    private void mediaResult(HttpExchange exchange) throws IOException {
+        String query = exchange.getRequestURI().getRawQuery();
+        String kind = "invalid";
+        String state = "unknown";
+        if (query != null) {
+            for (String part : query.split("&")) {
+                if (part.startsWith("kind=")) {
+                    kind = part.substring("kind=".length());
+                } else if (part.startsWith("state=")) {
+                    state = part.substring("state=".length());
+                }
+            }
+        }
+        if (kind.matches("microphone|camera|screen") && state.matches("denied|allowed|unknown")) {
+            mediaResults.computeIfAbsent(kind + "-" + state, ignored -> new AtomicInteger()).incrementAndGet();
+        }
+        respond(exchange, 204, "");
+    }
+
     private void backgroundAttempt(HttpExchange exchange) throws IOException {
-        countByKind(backgroundAttempts, exchange, "http|websocket");
+        countByKind(backgroundAttempts, exchange, "http|websocket|typing");
         respond(exchange, 204, "");
     }
 
     private void backgroundResult(HttpExchange exchange) throws IOException {
-        countByKind(backgroundResults, exchange, "http|websocket");
+        countByKind(backgroundResults, exchange, "http|websocket|typing");
         respond(exchange, 204, "");
     }
 

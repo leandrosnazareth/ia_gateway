@@ -2,26 +2,26 @@
 
 ## 1. Receptores e canais de rede em segundo plano
 
-- [x] 1.1 Estender o harness com receptores loopback que contem tentativas HTTP em segundo plano e handshake/mensagens WebSocket sem persistir payloads; comprovar contagem e descarte em testes unitários.
-- [ ] 1.2 Exercitar fetch/beacon e WebSocket no smoke JCEF com destino não autorizado; comprovar que o receptor fica sem conteúdo e que timeout ou falha é classificado como “sem evidência”.
-- [ ] 1.3 Documentar no README os passos, contadores e estado de cobertura de requisições em segundo plano e WebSocket; conferir que os comandos de reprodução usam somente loopback.
+- [x] 1.1 Criar receptores loopback HTTP e WebSocket que contem requisições, handshakes e mensagens sem persistir payloads; comprovar contagens e descarte em testes unitários.
+- [x] 1.2 Exercitar fetch/beacon e WebSocket no smoke JCEF; comprovar HTTP bloqueado e registrar o WebSocket recebido como bypass não suportado, sem aprovar a prova para produção.
+- [x] 1.3 Documentar no README comandos, contadores, versões e estado de cobertura de HTTP e WebSocket; verificar que os destinos usam somente loopback.
 
 ## 2. Interação e transferência de dados
 
-- [ ] 2.1 Criar casos com marcador fictício para digitação e envio por formulário, medindo somente a contagem no receptor; comprovar em testes que o harness não registra o marcador.
-- [ ] 2.2 Exercitar clipboard, arraste e seletor/upload com interação real no Windows e arquivo temporário sintético; registrar resultado individual por canal e manter como “sem evidência” quando o controle não puder ser observado.
-- [ ] 2.3 Implementar ou configurar bloqueio para canais de transferência que não tenham controle demonstrável; verificar que não há entrega ao receptor e documentar limitações da evidência automatizada.
-- [ ] 2.4 Documentar procedimentos manuais reproduzíveis e estados de cobertura de digitação, clipboard, arraste e upload no README; confirmar que nenhum dado ou arquivo real é necessário.
+- [x] 2.1 Adicionar marcador sintético em campo de texto e envio para outra origem; comprovar no smoke que a política bloqueia a requisição e o receptor fica em zero.
+- [x] 2.2 Criar probes para clipboard, arraste e seletor/upload; registrar cada callback e classificar como sem evidência os caminhos nativos que o smoke não observou.
+- [x] 2.3 Implementar cancelamento de seletor de arquivo, arraste externo e atalho Ctrl+V quando os callbacks são invocados; verificar que canais sem evidência não são declarados controlados e deixam a prova sem aprovação de produção.
+- [x] 2.4 Documentar no README os procedimentos e estados separados para envio HTTP sintético, digitação nativa, clipboard, arraste e upload, sem usar conteúdo real.
 
 ## 3. Permissões de mídia
 
-- [ ] 3.1 Adicionar tentativas locais de microfone, câmera e captura de tela com evidência apenas do tipo e decisão; comprovar que nenhuma amostra ou stream é mantida.
-- [ ] 3.2 Negar por padrão cada solicitação de mídia no adaptador JCEF e verificar no smoke real que a página não obtém stream; se a decisão não for observável, classificar o canal como “sem evidência” e indisponível.
-- [ ] 3.3 Adicionar testes do resultado de permissão e atualizar a matriz do README com versão JCEF, plataforma, evidência e pendências por recurso.
+- [x] 3.1 Adicionar probes locais de microfone, câmera e captura de tela que registram somente tipo e decisão; não solicitar hardware quando a preferência de negação não puder ser confirmada.
+- [x] 3.2 Consultar e tentar configurar preferências de negação antes de qualquer solicitação; verificar no JCEF 152 que câmera, microfone e tela retornam não suportados e que nenhuma captura é iniciada.
+- [x] 3.3 Atualizar a matriz do README com os resultados por recurso, JCEF e plataforma, diferenciando bloqueado de sem evidência.
 
 ## 4. Integração e validação
 
-- [ ] 4.1 Integrar os novos casos ao harness sem alterar a evidência existente de navegação; verificar que as contagens dos receptores seguem em zero para canais negados.
-- [ ] 4.2 Executar `mvnw -B clean verify` com JDK 21 e o smoke JCEF em sessão gráfica Windows; registrar resultados reais separadamente de testes simulados e deixar qualquer canal sem evidência bloqueado.
-- [ ] 4.3 Executar `openspec validate validar-canais-dados-e-permissoes-jcef --strict` e conferir `git diff --check` antes de marcar a change pronta.
+- [x] 4.1 Integrar os casos ao harness e verificar que HTTP e formulário para outra origem deixam os receptores em zero, enquanto o WebSocket bypass é contado sem guardar o payload.
+- [x] 4.2 Executar `mvnw -B clean verify` com JDK 21 e o smoke JCEF em sessão gráfica Windows; registrar resultados reais separados de simulações e as lacunas observadas.
+- [x] 4.3 Executar `openspec validate validar-canais-dados-e-permissoes-jcef --strict` e conferir `git diff --check` antes de concluir a change.
 

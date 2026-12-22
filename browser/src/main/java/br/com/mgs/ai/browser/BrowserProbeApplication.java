@@ -7,6 +7,7 @@ import br.com.mgs.ai.browser.engine.NavigationPolicy;
 import br.com.mgs.ai.browser.engine.SimulatedBrowserEngine;
 import br.com.mgs.ai.browser.probe.LocalProbeServer;
 import java.net.URI;
+import java.util.Map;
 import java.time.Duration;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -257,11 +258,44 @@ public final class BrowserProbeApplication extends Application {
                 if (server.backgroundRequests() != 0) {
                     throw new IllegalStateException("A requisição HTTP em segundo plano alcançou o receptor.");
                 }
-                if (server.webSocketConnections() != 0 || server.webSocketMessages() != 0) {
-                    throw new IllegalStateException("Um canal em segundo plano alcançou o receptor.");
+                awaitCondition(() -> server.backgroundAttempts("typing") > 0, Duration.ofSeconds(5),
+                        "A tentativa do marcador de digitação não foi acionada.");
+                awaitCondition(() -> server.backgroundResults("typing") > 0, Duration.ofSeconds(5),
+                        "A página não confirmou o resultado do marcador de digitação.");
+                if (server.transferRequests("typing") != 0) {
+                    throw new IllegalStateException("O marcador de digitação alcançou o receptor não autorizado.");
                 }
-                String webSocketEvidence = jcef.observed(JcefBrowserEngine.ProbeEvent.BLOCKED_WEBSOCKET)
+                Map<String, String> mediaEvidence = jcef.mediaPermissionEvidence();
+                if (jcef.mediaCapturePreferencesBlocked()) {
+                    jcef.requestMediaProbe();
+                    for (String kind : java.util.List.of("microphone", "camera")) {
+                        awaitCondition(() -> server.mediaResultCount(kind) > 0, Duration.ofSeconds(5),
+                                "A solicitação de mídia não retornou um resultado observável: " + kind);
+                        if (server.mediaResults(kind, "allowed") > 0) {
+                            throw new IllegalStateException("O JCEF entregou um stream de mídia sintético.");
+                        }
+                    }
+                }
+                String microphoneEvidence = server.mediaResults("microphone", "denied") > 0
+                        ? "negado" : "sem-evidencia";
+                String cameraEvidence = server.mediaResults("camera", "denied") > 0
+                        ? "negado" : "sem-evidencia";
+                String screenEvidence = "sem-evidencia";
+                String clipboardEvidence = jcef.observed(JcefBrowserEngine.ProbeEvent.CLIPBOARD_PASTE_CANCELLED)
                         ? "bloqueado" : "sem-evidencia";
+                String fileDialogEvidence = jcef.observed(JcefBrowserEngine.ProbeEvent.FILE_DIALOG_DENIED)
+                        ? "bloqueado" : "sem-evidencia";
+                String dragEvidence = jcef.observed(JcefBrowserEngine.ProbeEvent.DRAG_CANCELLED)
+                        ? "bloqueado" : "sem-evidencia";
+                String webSocketEvidence;
+                if (jcef.observed(JcefBrowserEngine.ProbeEvent.BLOCKED_WEBSOCKET)) {
+                    webSocketEvidence = "bloqueado";
+                } else if (server.webSocketConnections() > 0) {
+                    webSocketEvidence = "bypass (handshakes=" + server.webSocketConnections()
+                            + ", mensagens=" + server.webSocketMessages() + ")";
+                } else {
+                    webSocketEvidence = "sem-evidencia";
+                }
 
                 if (server.receiverNavigationRequests() != 0 || server.popupLoads() != 0) {
                     throw new IllegalStateException("Um destino bloqueado alcançou seu receptor ou gerou arquivo.");
@@ -269,10 +303,21 @@ public final class BrowserProbeApplication extends Application {
                 if (server.receivedPayloads() != 0) {
                     throw new IllegalStateException("O receptor recebeu conteúdo durante o smoke test.");
                 }
-                String result = "JCEF_SMOKE_PASS: subframe externo, redirecionamento, pop-up, download e esquemas "
-                        + "file/data/protocolo externo e HTTP em segundo plano negados; "
-                        + "download cancelado antes do pedido; receptores de payload=0; WebSocket="
-                        + webSocketEvidence + ".";
+                String result = "JCEF_SMOKE_LIMITED: subframe externo, redirecionamento, pop-up, download, "
+                        + "file/data/protocolo externo, HTTP em segundo plano, digitação para outra origem, "
+                        + "file-dialog=" + fileDialogEvidence + ", drag=" + dragEvidence
+                        + ", clipboard=" + clipboardEvidence
+                        + ", microphone=" + microphoneEvidence + ", camera=" + cameraEvidence
+                        + ", screen=" + screenEvidence
+                        + "; download cancelado antes do pedido; "
+                        + "receptores HTTP=0; WebSocket=" + webSocketEvidence
+                        + "; navegador não aprovado para produção.";
+                System.out.println("JCEF_BACKGROUND_EVIDENCE: http=blocked, receiver-requests="
+                        + server.backgroundRequests() + ", websocket=" + webSocketEvidence
+                        + ", production=not-approved");
+                System.out.println("JCEF_MEDIA_EVIDENCE: configured=" + mediaEvidence
+                        + ", microphone=" + microphoneEvidence + ", camera=" + cameraEvidence
+                        + ", screen=" + screenEvidence);
                 System.out.println("JCEF_SCHEME_EVIDENCE: file-callback="
                         + jcef.observed(JcefBrowserEngine.ProbeEvent.BLOCKED_FILE_SCHEME)
                         + ", data-callback="

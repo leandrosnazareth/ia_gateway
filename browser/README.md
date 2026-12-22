@@ -112,7 +112,10 @@ $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
 .\mvnw.cmd -B '-Dbrowser.smoke=true' javafx:run
 ```
 
-`mvnw -B clean verify` passou com 12 testes. O Maven emite dois avisos
+`mvnw -B clean verify` passou com 17 testes. O smoke real terminou com
+`JCEF_SMOKE_LIMITED`: os canais HTTP testados foram bloqueados, mas WebSocket
+chegou ao receptor e outros canais ficaram sem evidência. A prova não está
+aprovada para produção. O Maven emite dois avisos
 `pathException` ao ignorar descritores de módulo nos jars JOGL e GlueGen.
 Os binários nativos também deixam atributos somente leitura em `target/`;
 quando isso impede `clean`, retire o atributo somente em `browser/target/` e
@@ -143,3 +146,43 @@ versão de JCEF/Chromium no Windows 11; não representam cobertura de todo tipo
 de página ou de outra plataforma. O harness usa somente `127.0.0.1`, uma porta
 efêmera e conteúdo fictício; não registra conteúdo da página. Ubuntu 24.04 e
 auditoria de licenças dos binários continuam pendentes antes de distribuição.
+
+## Canais em segundo plano — JCEF 152 no Windows 11
+
+O smoke local agora testa uma requisição HTTP `fetch` para uma segunda porta de loopback e uma conexão WebSocket para um receptor local separado. O receptor HTTP descarta o corpo; o receptor WebSocket conta somente handshakes e mensagens, sem guardar payloads.
+
+Resultado observado com JDK 21.0.10 e JCEF/Chromium 152.0.6 / 152.0.7977.83:
+
+| Canal | Evidência | Estado |
+| --- | --- | --- |
+| HTTP `fetch` para outra origem/porta | Handler JCEF observado; 0 requisições no receptor | Bloqueado |
+| WebSocket para outra porta | Handler Java não observado; 1 handshake e 1 mensagem no receptor | **Bypass; não suportado** |
+
+A execução termina com `JCEF_SMOKE_LIMITED`, que significa que o harness completou as medições. Não significa que os canais estejam todos bloqueados nem aprova o navegador para produção. O WebSocket precisa de um controle estrutural ainda não implementado. CEF documenta `onBeforeResourceLoad` para requisições de recurso, mas nesta prova real o callback não interceptou o handshake WebSocket: [CefResourceRequestHandler 152](https://cef-builds.spotifycdn.com/docs/152.0/classCefResourceRequestHandler.html).
+
+Reproduza no Windows com JDK 21:
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.10'
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+.\mvnw.cmd -B '-Dbrowser.smoke=true' javafx:run
+```
+
+Toda a prova usa `127.0.0.1`, portas efêmeras e marcadores fictícios. O harness não imprime nem persiste conteúdo de HTTP ou WebSocket.
+
+## Entrada, upload, clipboard e mídia
+
+Resultado adicional do smoke JCEF 152 no Windows 11:
+
+| Canal | Evidência observada | Estado |
+| --- | --- | --- |
+| Marcador sintético em campo e POST para outra porta | O teste usa valor JavaScript fictício, não digitação física; a política bloqueou a requisição e o receptor recebeu 0 | Caminho HTTP bloqueado; digitação nativa sem evidência |
+| Seletor de arquivo/upload | O clique JavaScript foi barrado antes do callback JCEF; o adaptador tem callback que cancela o diálogo, mas ele não foi chamado no smoke | Sem evidência |
+| Arraste externo | Handler JCEF configurado para cancelar o evento; não foi feita interação nativa com arquivo | Sem evidência |
+| Clipboard | Handler cancela Ctrl+V quando recebe o atalho; o smoke não envia teclas nativas e não lê nem altera o clipboard | Sem evidência; APIs de clipboard não controladas |
+| Microfone e câmera | `CefRequestContext` informou preferência não modificável para ambos; nenhuma solicitação ou dispositivo foi acionado | Sem evidência |
+| Captura de tela | Preferência não modificável e sem solicitação interativa | Sem evidência |
+
+Esses canais ficam sem aprovação para produção. Os controles de arquivo, arraste e Ctrl+V são implementados no adaptador, mas não foram confirmados por interação nativa. A binding Java do JCEF 152 não expõe `CefPermissionHandler`, e as preferências testadas de mídia retornaram `unsupported`. O teste não ativa câmera, microfone, clipboard nem captura de tela. Uma solicitação de mídia só será executada se a preferência de negação puder ser configurada e confirmada; nesta versão isso não ocorreu.
+
+O status `JCEF_SMOKE_LIMITED` indica execução concluída do harness com lacunas registradas. Para habilitar esses canais será necessária evidência verificável por plataforma e, para WebSocket e mídia, controles que a binding atual não fornece.
