@@ -44,7 +44,7 @@ Referências consultadas:
 
 | Plataforma | Situação |
 |---|---|
-| Windows 11 x64 | JDK 21.0.10 e smoke test JCEF real passaram. |
+| Windows 11 x64 | JDK 21.0.10; smoke JCEF parcial, com bloqueio documentado na seção de resultados. |
 | Ubuntu 24.04 x64 | Pendente. A configuração usa renderização off-screen no Linux, conforme a orientação JCEF; validar no Ubuntu 24.04. |
 
 Não habilite uso externo ou declare suporte de produção enquanto o mecanismo
@@ -68,8 +68,9 @@ verificações automáticas do Chromium real e fechar a janela ao terminar:
 .\mvnw.cmd '-Dbrowser.smoke=true' javafx:run
 ```
 
-O smoke test carrega a página local, tenta um destino direto bloqueado, segue
-um redirecionamento controlado e confirma que o receptor ficou em zero.
+O smoke real tenta os canais descritos abaixo e fecha a janela quando termina.
+No estado atual ele sai com falha porque JCEF 152 não expõe um callback de
+bloqueio observado para navegações `file:` e `data:`.
 Para conferir o estado visível de falha sem iniciar o Chromium:
 
 ```powershell
@@ -102,25 +103,43 @@ execução do Chromium ainda precisa ser validada nessa plataforma.
 
 ## Resultado atual
 
-- Execução limpa de `mvnw -B clean verify`: concluída em Windows 11 com JDK
-  21.0.10; 7 testes passaram. O atributo somente leitura em artefatos gerados
-  de `target/` precisou ser removido antes da repetição bem-sucedida.
-- JCEF real: inicializado em Windows 11; a verificação de navegação ponta a ponta
-  passou pelo smoke test: carregamento local, bloqueio direto e de redirecionamento,
-  receptor sem payload. Ubuntu 24.04 continua pendente.
-- Modo simulado: disponível para conferir a interface e a política sem iniciar
-  Chromium; os testes automatizados confirmam que esse adaptador se identifica
-  como simulado. Ele não substitui a verificação do JCEF real.
-- Política de navegação, página controlada e receptor local: implementados;
-  testes automatizados de política e transferência local passaram. A página e
-  o receptor vinculam exclusivamente `127.0.0.1`; a política de navegação
-  permite somente a origem da página local desta execução. O smoke test real
-  confirmou bloqueio do acesso direto e do redirecionamento ao receptor.
-- Canais fora desta prova: downloads de dependências Maven e, no primeiro uso,
-  dos binários JCEF pelo `jcefmaven`. A prova não abre provedores externos nem
-  habilita navegação geral. O modo simulado não faz tráfego web.
-- Licença comercial JxBrowser: não aplicável. A auditoria dos avisos e das
-  licenças de Chromium/CEF e bibliotecas nativas continua pendente antes de
-  qualquer distribuição do produto.
-- Não há chave comercial JxBrowser no projeto e ela não é necessária para esta
-  prova com JCEF.
+Para reproduzir no Windows 11 com JDK 21.0.10:
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.10'
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+.\mvnw.cmd -B clean verify
+.\mvnw.cmd -B '-Dbrowser.smoke=true' javafx:run
+```
+
+`mvnw -B clean verify` passou com 12 testes. O Maven emite dois avisos
+`pathException` ao ignorar descritores de módulo nos jars JOGL e GlueGen.
+Os binários nativos também deixam atributos somente leitura em `target/`;
+quando isso impede `clean`, retire o atributo somente em `browser/target/` e
+repita o comando.
+
+Resultados do smoke real JCEF 152.0.6 / Chromium 152.0.7977.83:
+
+- Subframe para outra origem e redirecionamento HTTP: bloqueados; o receptor
+  ficou sem requisições.
+- Pop-up: callback de negação observado; `/popup` não foi carregado.
+- Download: tentativa reconhecida e cancelada antes de `/download` receber
+  a requisição.
+- Protocolo fictício: callback de negação observado; nenhum processo externo
+  é iniciado pela prova.
+- `file:` e `data:`: link, `location.assign` e subframe foram acionados. Os
+  beacons de resultado confirmaram que a página de origem continuou ativa,
+  não houve início de carregamento com URL `file:`/`data:` e os marcadores
+  sintéticos de execução dos subframes ficaram em zero. O JCEF não chamou
+  callbacks específicos para esses esquemas; o bloqueio observado foi da
+  política nativa do Chromium. O arquivo HTML de prova fica em diretório
+  temporário e é removido ao fechar o servidor.
+- O Chromium documenta o bloqueio de navegações de páginas para URLs `data:`
+  no frame principal: [Chromium URL Display Guidelines](https://chromium.googlesource.com/chromium/src/+/main/docs/security/url_display_guidelines/url_display_guidelines.md).
+- `openspec validate bloquear-file-data-jcef --strict`: passou.
+
+Esses resultados cobrem os seis caminhos sintéticos da página local nesta
+versão de JCEF/Chromium no Windows 11; não representam cobertura de todo tipo
+de página ou de outra plataforma. O harness usa somente `127.0.0.1`, uma porta
+efêmera e conteúdo fictício; não registra conteúdo da página. Ubuntu 24.04 e
+auditoria de licenças dos binários continuam pendentes antes de distribuição.

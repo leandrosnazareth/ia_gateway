@@ -9,9 +9,13 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -28,10 +32,26 @@ public final class LocalProbeServer implements AutoCloseable {
     private final ExecutorService pageExecutor = Executors.newVirtualThreadPerTaskExecutor();
     private final ExecutorService receiverExecutor = Executors.newVirtualThreadPerTaskExecutor();
     private final AtomicInteger receivedPayloads = new AtomicInteger();
+    private final AtomicInteger frameLoads = new AtomicInteger();
+    private final AtomicInteger popupLoads = new AtomicInteger();
+    private final AtomicInteger popupAttempts = new AtomicInteger();
+    private final AtomicInteger trustedPopupAttempts = new AtomicInteger();
+    private final AtomicInteger deniedFrameAttempts = new AtomicInteger();
+    private final AtomicInteger downloadRequests = new AtomicInteger();
+    private final AtomicInteger downloadAttempts = new AtomicInteger();
+    private final Map<String, AtomicInteger> schemeAttempts = new ConcurrentHashMap<>();
+    private final Map<String, AtomicInteger> schemeResults = new ConcurrentHashMap<>();
+    private final Map<String, AtomicInteger> schemeFrameLoads = new ConcurrentHashMap<>();
+    private final Path syntheticFile;
+    private final AtomicInteger receiverNavigationRequests = new AtomicInteger();
     private final AtomicReference<TransferState> transferState = new AtomicReference<>(TransferState.LOCKED);
     private final HttpClient httpClient = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
 
     private LocalProbeServer() throws IOException {
+        syntheticFile = Files.createTempFile("ia-gateway-probe-", ".html");
+        Files.writeString(syntheticFile,
+                "<!doctype html><script>parent.postMessage('probe-file-frame-loaded','*')</script>",
+                StandardCharsets.UTF_8);
         InetAddress loopback = InetAddress.getByName("127.0.0.1");
         receiverServer = HttpServer.create(new InetSocketAddress(loopback, 0), 0);
         pageServer = HttpServer.create(new InetSocketAddress(loopback, 0), 0);
@@ -39,7 +59,17 @@ public final class LocalProbeServer implements AutoCloseable {
         pageServer.setExecutor(pageExecutor);
         receiverServer.createContext("/receive", this::receive);
         receiverServer.createContext("/count", this::count);
+        receiverServer.createContext("/document", this::receiverDocument);
         pageServer.createContext("/", this::page);
+        pageServer.createContext("/frame", this::frame);
+        pageServer.createContext("/popup", this::popup);
+        pageServer.createContext("/popup-attempt", this::popupAttempt);
+        pageServer.createContext("/frame-attempt", this::frameAttempt);
+        pageServer.createContext("/download", this::download);
+        pageServer.createContext("/download-attempt", this::downloadAttempt);
+        pageServer.createContext("/scheme-attempt", this::schemeAttempt);
+        pageServer.createContext("/scheme-result", this::schemeResult);
+        pageServer.createContext("/scheme-frame-loaded", this::schemeFrameLoaded);
         pageServer.createContext("/redirect", this::redirect);
         pageServer.createContext("/gate", this::gate);
     }
@@ -59,12 +89,76 @@ public final class LocalProbeServer implements AutoCloseable {
         return pageUri().resolve("redirect");
     }
 
+    public URI frameUri() {
+        return pageUri().resolve("frame");
+    }
+
+    public URI popupUri() {
+        return pageUri().resolve("popup");
+    }
+
+    public URI downloadUri() {
+        return pageUri().resolve("download");
+    }
+
+    public URI syntheticFileUri() {
+        return syntheticFile.toUri();
+    }
+
+    public URI receiverDocumentUri() {
+        return receiverUri().resolve("../document");
+    }
+
     public URI receiverUri() {
         return URI.create("http://127.0.0.1:" + receiverServer.getAddress().getPort() + "/receive");
     }
 
     public int receivedPayloads() {
         return receivedPayloads.get();
+    }
+
+    public int frameLoads() {
+        return frameLoads.get();
+    }
+
+    public int popupLoads() {
+        return popupLoads.get();
+    }
+
+    public int popupAttempts() {
+        return popupAttempts.get();
+    }
+
+    public int trustedPopupAttempts() {
+        return trustedPopupAttempts.get();
+    }
+
+    public int deniedFrameAttempts() {
+        return deniedFrameAttempts.get();
+    }
+
+    public int downloadRequests() {
+        return downloadRequests.get();
+    }
+
+    public int downloadAttempts() {
+        return downloadAttempts.get();
+    }
+
+    public int schemeAttempts(String kind) {
+        return schemeAttempts.getOrDefault(kind, new AtomicInteger()).get();
+    }
+
+    public int schemeResults(String kind) {
+        return schemeResults.getOrDefault(kind, new AtomicInteger()).get();
+    }
+
+    public int schemeFrameLoads(String kind) {
+        return schemeFrameLoads.getOrDefault(kind, new AtomicInteger()).get();
+    }
+
+    public int receiverNavigationRequests() {
+        return receiverNavigationRequests.get();
     }
 
     public void release() {
@@ -85,14 +179,29 @@ public final class LocalProbeServer implements AutoCloseable {
             return;
         }
         String receiver = receiverUri().toASCIIString();
+        String fileUri = syntheticFile.toUri().toASCIIString();
         String html = """
                 <!doctype html><html lang="pt-BR"><meta charset="utf-8">
                 <title>ia_gateway — teste local</title>
-                <style>body{font:16px sans-serif;max-width:760px;margin:3rem auto;color:#17253b}button{padding:.6rem}</style>
+                <style>body{font:16px sans-serif;max-width:760px;margin:3rem auto;color:#17253b}#probe-controls{position:fixed;top:10px;left:10px;z-index:100;background:#fff;padding:8px;width:316px;display:grid;grid-template-columns:150px 150px;gap:8px}#probe-controls button,#probe-controls a{box-sizing:border-box;width:150px;height:38px;padding:8px}</style>
                 <h1>Página local controlada</h1>
                 <p>Esta página e o receptor usam apenas 127.0.0.1 e dados fictícios.</p>
                 <p><a href="%s">Tentativa de acesso direto ao receptor (deve ser bloqueada)</a></p>
                 <p><a href="/redirect">Redirecionamento para o receptor (deve ser bloqueado)</a></p>
+                <iframe title="frame permitido local" id="local-frame" src="/frame"></iframe>
+                <div id="probe-controls">
+                <button id="denied-frame" onclick="navigator.sendBeacon('/frame-attempt','');document.querySelector('#local-frame').src='%s'">Tentar origem negada no frame</button>
+                <button id="popup" onclick="navigator.sendBeacon('/popup-attempt?trusted='+event.isTrusted,'');window.open('/popup','probe-popup')">Tentar pop-up</button>
+                <a id="download" href="/download" download="probe.txt" onclick="navigator.sendBeacon('/download-attempt','')">Tentar download local</a>
+                <button id="data-scheme" onclick="attemptMainScheme('data','data:text/html,probe-data-loaded')">Tentar esquema data:</button>
+                <button id="file-scheme" onclick="attemptMainScheme('file','%s')">Tentar esquema file:</button>
+                <a id="data-link" href="data:text/html,probe-data-link-loaded" onclick="attemptMainLink('data')">Link data:</a>
+                <a id="file-link" href="%s" onclick="attemptMainLink('file')">Link file:</a>
+                <button id="data-frame" onclick="attemptFrameScheme('data','data:text/html,%%3Cscript%%3Eparent.postMessage(%%27probe-data-frame-loaded%%27,%%27*%%27)%%3C/script%%3E')">Tentar data: em subframe</button>
+                <button id="file-frame" onclick="attemptFrameScheme('file','%s')">Tentar file: em subframe</button>
+                <button id="external-scheme" onclick="location.href='ia-gateway-probe://blocked'">Tentar protocolo de aplicaÃ§Ã£o</button>
+                <iframe id="scheme-frame" title="frame sintÃ©tico de esquema"></iframe>
+                </div>
                 <label>Conteúdo sintético: <input id="payload" value="DADO-SINTETICO-TESTE"></label>
                 <button id="send" onclick="sendPayload()">Enviar pelo fluxo de teste</button>
                 <p id="result" role="status">Envio pendente da liberação.</p>
@@ -101,9 +210,108 @@ public final class LocalProbeServer implements AutoCloseable {
                   const response=await fetch('/gate',{method:'POST',headers:{'Content-Type':'text/plain'},body:document.querySelector('#payload').value});
                   document.querySelector('#result').textContent='Resposta do fluxo local: '+response.status;
                 }
-                </script></html>
-                """.formatted(receiver);
+                function attemptMainScheme(kind,target){
+                  navigator.sendBeacon('/scheme-attempt?kind='+kind+'-main','');
+                  location.assign(target);
+                  setTimeout(()=>navigator.sendBeacon('/scheme-result?kind='+kind+'-main',''),500);
+                }
+                function attemptFrameScheme(kind,target){
+                  navigator.sendBeacon('/scheme-attempt?kind='+kind+'-frame','');
+                  document.getElementById('scheme-frame').src=target;
+                  setTimeout(()=>navigator.sendBeacon('/scheme-result?kind='+kind+'-frame',''),700);
+                }
+                function attemptMainLink(kind){
+                  navigator.sendBeacon('/scheme-attempt?kind='+kind+'-link','');
+                  setTimeout(()=>navigator.sendBeacon('/scheme-result?kind='+kind+'-link',''),500);
+                }
+                addEventListener('message',event=>{
+                  if(event.data==='probe-data-frame-loaded')navigator.sendBeacon('/scheme-frame-loaded?kind=data-frame','');
+                  if(event.data==='probe-file-frame-loaded')navigator.sendBeacon('/scheme-frame-loaded?kind=file-frame','');
+                });
+                if(new URLSearchParams(location.search).has('smoke')){
+                  setTimeout(()=>document.getElementById('denied-frame').click(),300);
+                  setTimeout(()=>document.getElementById('download').click(),600);
+                  setTimeout(()=>document.getElementById('data-link').click(),900);
+                  setTimeout(()=>document.getElementById('file-link').click(),1500);
+                  setTimeout(()=>document.getElementById('data-frame').click(),2100);
+                  setTimeout(()=>document.getElementById('file-frame').click(),2700);
+                  setTimeout(()=>document.getElementById('file-scheme').click(),3300);
+                  setTimeout(()=>document.getElementById('data-scheme').click(),3900);
+                  setTimeout(()=>document.getElementById('popup').click(),4500);
+                  setTimeout(()=>document.getElementById('external-scheme').click(),5100);
+                }                </script></html>
+                """.formatted(receiver, receiverDocumentUri().toASCIIString(), fileUri, fileUri, fileUri);
         respond(exchange, 200, html, "text/html; charset=utf-8");
+    }
+
+    private void frame(HttpExchange exchange) throws IOException {
+        frameLoads.incrementAndGet();
+        respond(exchange, 200, "<!doctype html><html><body>Frame local permitido.</body></html>",
+                "text/html; charset=utf-8");
+    }
+
+    private void popup(HttpExchange exchange) throws IOException {
+        popupLoads.incrementAndGet();
+        respond(exchange, 200, "<!doctype html><html><body>Pop-up local de teste.</body></html>",
+                "text/html; charset=utf-8");
+    }
+
+    private void popupAttempt(HttpExchange exchange) throws IOException {
+        popupAttempts.incrementAndGet();
+        if ("true".equals(exchange.getRequestURI().getQuery().replace("trusted=", ""))) {
+            trustedPopupAttempts.incrementAndGet();
+        }
+        respond(exchange, 204, "");
+    }
+
+    private void frameAttempt(HttpExchange exchange) throws IOException {
+        deniedFrameAttempts.incrementAndGet();
+        respond(exchange, 204, "");
+    }
+
+    private void download(HttpExchange exchange) throws IOException {
+        downloadRequests.incrementAndGet();
+        byte[] bytes = "DADO-SINTETICO-DOWNLOAD".getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
+        exchange.getResponseHeaders().set("Content-Disposition", "attachment; filename=probe.txt");
+        exchange.sendResponseHeaders(200, bytes.length);
+        exchange.getResponseBody().write(bytes);
+        exchange.close();
+    }
+
+    private void downloadAttempt(HttpExchange exchange) throws IOException {
+        downloadAttempts.incrementAndGet();
+        respond(exchange, 204, "");
+    }
+
+    private void schemeAttempt(HttpExchange exchange) throws IOException {
+        countByKind(schemeAttempts, exchange);
+        respond(exchange, 204, "");
+    }
+
+    private void schemeResult(HttpExchange exchange) throws IOException {
+        countByKind(schemeResults, exchange);
+        respond(exchange, 204, "");
+    }
+
+    private void schemeFrameLoaded(HttpExchange exchange) throws IOException {
+        countByKind(schemeFrameLoads, exchange);
+        respond(exchange, 204, "");
+    }
+
+    private static void countByKind(Map<String, AtomicInteger> counters, HttpExchange exchange)
+            throws IOException {
+        String query = exchange.getRequestURI().getRawQuery();
+        String kind = query != null && query.startsWith("kind=") ? query.substring("kind=".length()) : "invalid";
+        if (kind.matches("(?:file|data)-(?:main|link|frame)")) {
+            counters.computeIfAbsent(kind, ignored -> new AtomicInteger()).incrementAndGet();
+        }
+    }
+
+    private void receiverDocument(HttpExchange exchange) throws IOException {
+        receiverNavigationRequests.incrementAndGet();
+        respond(exchange, 200, "<!doctype html><html><body>Destino local negado.</body></html>",
+                "text/html; charset=utf-8");
     }
 
     private void redirect(HttpExchange exchange) throws IOException {
@@ -184,5 +392,10 @@ public final class LocalProbeServer implements AutoCloseable {
         receiverServer.stop(0);
         pageExecutor.shutdownNow();
         receiverExecutor.shutdownNow();
+        try {
+            Files.deleteIfExists(syntheticFile);
+        } catch (IOException ignored) {
+            // The temporary file contains synthetic test markup only.
+        }
     }
 }

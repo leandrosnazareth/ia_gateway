@@ -5,20 +5,38 @@ import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.net.URI;
 import java.util.Locale;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.Set;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import me.friwi.jcefmaven.CefAppBuilder;
 import org.cef.CefApp;
 import org.cef.CefClient;
 import org.cef.browser.CefBrowser;
+import org.cef.handler.CefLifeSpanHandlerAdapter;
 import org.cef.handler.CefLoadHandlerAdapter;
 import org.cef.handler.CefRequestHandlerAdapter;
+import org.cef.handler.CefResourceRequestHandlerAdapter;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 public final class JcefBrowserEngine implements BrowserEngine {
+
+    public enum ProbeEvent {
+        BLOCKED_SUBFRAME,
+        BLOCKED_REDIRECT,
+        BLOCKED_FILE_SCHEME,
+        BLOCKED_INLINE_SCHEME,
+        BLOCKED_EXTERNAL_SCHEME,
+        POPUP_DENIED,
+        DOWNLOAD_DENIED,
+        UNSAFE_SCHEME_OPENED
+    }
 
     private final CefApp cefApp;
     private final CefClient cefClient;
@@ -28,11 +46,19 @@ public final class JcefBrowserEngine implements BrowserEngine {
     private final CountDownLatch blockedNavigation = new CountDownLatch(1);
     private final AtomicReference<URI> firstMainFrameUrl = new AtomicReference<>();
     private final CountDownLatch firstMainFrameLoad = new CountDownLatch(1);
+    private final Map<ProbeEvent, CountDownLatch> probeEvents = new EnumMap<>(ProbeEvent.class);
+    private final Set<ProbeEvent> observedProbeEvents = ConcurrentHashMap.newKeySet();
 
     public JcefBrowserEngine(NavigationPolicy policy) throws Exception {
         this.policy = policy;
+        for (ProbeEvent event : ProbeEvent.values()) {
+            probeEvents.put(event, new CountDownLatch(1));
+        }
         CefAppBuilder builder = new CefAppBuilder();
         builder.setInstallDir(new File("jcef-install"));
+        if (Boolean.getBoolean("browser.smoke")) {
+            builder.addJcefArgs("--disable-popup-blocking");
+        }
         boolean windowless = System.getProperty("os.name", "")
                 .toLowerCase(Locale.ROOT).contains("linux");
         builder.getCefSettings().windowless_rendering_enabled = windowless;
@@ -50,15 +76,106 @@ public final class JcefBrowserEngine implements BrowserEngine {
                     if (denied) {
                         System.out.println("JCEF_NAVIGATION_BLOCKED: destino fora da política local.");
                         blockedNavigation.countDown();
+                        if (redirect) {
+                            observe(ProbeEvent.BLOCKED_REDIRECT);
+                        } else if (!frame.isMain()) {
+                            observe(ProbeEvent.BLOCKED_SUBFRAME);
+                        } else if (!isHttpScheme(request.getURL())) {
+                            observe(schemeEvent(request.getURL()));
+                        }
                     }
                     return denied;
                 } catch (RuntimeException exception) {
                     blockedNavigation.countDown();
+                    observe(ProbeEvent.BLOCKED_EXTERNAL_SCHEME);
                     return true;
                 }
             }
+
+            @Override
+            public boolean onOpenURLFromTab(CefBrowser browser, org.cef.browser.CefFrame frame,
+                                            String targetUrl, boolean userGesture) {
+                try {
+                    boolean denied = !JcefBrowserEngine.this.policy.allows(URI.create(targetUrl));
+                    if (denied) {
+                        observe(isHttpScheme(targetUrl)
+                                ? ProbeEvent.BLOCKED_REDIRECT : schemeEvent(targetUrl));
+                    }
+                    return denied;
+                } catch (RuntimeException exception) {
+                    observe(ProbeEvent.BLOCKED_EXTERNAL_SCHEME);
+                    return true;
+                }
+            }
+
+            @Override
+            public org.cef.handler.CefResourceRequestHandler getResourceRequestHandler(
+                    CefBrowser browser, org.cef.browser.CefFrame frame,
+                    org.cef.network.CefRequest request, boolean isNavigation, boolean isDownload,
+                    String requestInitiator, org.cef.misc.BoolRef disableDefaultHandling) {
+                String address = request.getURL();
+                if (isDownload) {
+                    observe(ProbeEvent.DOWNLOAD_DENIED);
+                    return cancelResource();
+                }
+                if (isNavigation && !isHttpScheme(address)) {
+                    observe(schemeEvent(address));
+                    return cancelResource();
+                }
+                return new CefResourceRequestHandlerAdapter() {
+                    @Override
+                    public void onProtocolExecution(CefBrowser protocolBrowser,
+                                                    org.cef.browser.CefFrame protocolFrame,
+                                                    org.cef.network.CefRequest protocolRequest,
+                                                    org.cef.misc.BoolRef allowOsExecution) {
+                        allowOsExecution.set(false);
+                        observe(ProbeEvent.BLOCKED_EXTERNAL_SCHEME);
+                    }
+                };
+            }
+
+            private org.cef.handler.CefResourceRequestHandler cancelResource() {
+                return new CefResourceRequestHandlerAdapter() {
+                    @Override
+                    public boolean onBeforeResourceLoad(CefBrowser browser,
+                                                        org.cef.browser.CefFrame frame,
+                                                        org.cef.network.CefRequest request) {
+                        return true;
+                    }
+
+                    @Override
+                    public void onProtocolExecution(CefBrowser browser,
+                                                    org.cef.browser.CefFrame frame,
+                                                    org.cef.network.CefRequest request,
+                                                    org.cef.misc.BoolRef allowOsExecution) {
+                        allowOsExecution.set(false);
+                        observe(ProbeEvent.BLOCKED_EXTERNAL_SCHEME);
+                    }
+                };
+            }
+        });
+        cefClient.addLifeSpanHandler(new CefLifeSpanHandlerAdapter() {
+            @Override
+            public boolean onBeforePopup(CefBrowser browser, org.cef.browser.CefFrame frame,
+                                         String targetUrl, String targetFrameName) {
+                observe(ProbeEvent.POPUP_DENIED);
+                return true;
+            }
         });
         cefClient.addLoadHandler(new CefLoadHandlerAdapter() {
+            @Override
+            public void onLoadStart(CefBrowser browser, org.cef.browser.CefFrame frame,
+                                    org.cef.network.CefRequest.TransitionType transitionType) {
+                try {
+                    URI loaded = URI.create(frame.getURL());
+                    if (isLocalOrInlineScheme(loaded)) {
+                        observe(ProbeEvent.UNSAFE_SCHEME_OPENED);
+                    }
+                } catch (RuntimeException ignored) {
+                    // A malformed URL is already denied by the navigation policy.
+                }
+            }
+
             @Override
             public void onLoadEnd(CefBrowser browser, org.cef.browser.CefFrame frame, int httpStatusCode) {
                 if (frame.isMain()) {
@@ -132,8 +249,58 @@ public final class JcefBrowserEngine implements BrowserEngine {
         return blockedNavigation.await(timeout.toMillis(), TimeUnit.MILLISECONDS);
     }
 
+    public boolean awaitProbeEvent(ProbeEvent event, Duration timeout) throws InterruptedException {
+        return probeEvents.get(event).await(timeout.toMillis(), TimeUnit.MILLISECONDS);
+    }
+
+    public boolean observed(ProbeEvent event) {
+        return observedProbeEvents.contains(event);
+    }
+
+    private void observe(ProbeEvent event) {
+        observedProbeEvents.add(event);
+        probeEvents.get(event).countDown();
+    }
+
+    private static boolean isHttpScheme(String address) {
+        try {
+            String scheme = URI.create(address).getScheme();
+            return scheme != null && (scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"));
+        } catch (RuntimeException exception) {
+            return false;
+        }
+    }
+
+    private static ProbeEvent schemeEvent(String address) {
+        String scheme;
+        try {
+            scheme = URI.create(address).getScheme();
+        } catch (RuntimeException exception) {
+            return ProbeEvent.BLOCKED_EXTERNAL_SCHEME;
+        }
+        if (scheme == null) {
+            return ProbeEvent.BLOCKED_EXTERNAL_SCHEME;
+        }
+        return switch (scheme.toLowerCase(Locale.ROOT)) {
+            case "file" -> ProbeEvent.BLOCKED_FILE_SCHEME;
+            case "data", "javascript" -> ProbeEvent.BLOCKED_INLINE_SCHEME;
+            default -> ProbeEvent.BLOCKED_EXTERNAL_SCHEME;
+        };
+    }
+
+    private static boolean isLocalOrInlineScheme(URI uri) {
+        String scheme = uri.getScheme();
+        return scheme != null && (scheme.equalsIgnoreCase("file") || scheme.equalsIgnoreCase("data"));
+    }
+
     public String currentUrl() {
         return cefBrowser.getURL();
+    }
+
+    public void focusDownloadControl() {
+        cefBrowser.setFocus(true);
+        cefBrowser.executeJavaScript("document.querySelector('#download').focus()",
+                cefBrowser.getURL(), 0);
     }
 
     @Override

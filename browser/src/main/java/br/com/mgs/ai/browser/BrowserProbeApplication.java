@@ -43,6 +43,7 @@ public final class BrowserProbeApplication extends Application {
         return thread;
     });
     private final AtomicBoolean closing = new AtomicBoolean();
+    private volatile int applicationExitCode;
     private LocalProbeServer probeServer;
     private BrowserEngine engine;
 
@@ -61,6 +62,7 @@ public final class BrowserProbeApplication extends Application {
         root.setTop(toolbar);
 
         SwingNode swingNode = new SwingNode();
+        swingNode.setId("browser-surface");
         StackPane content = new StackPane(new Label("Inicializando JCEF fora da thread JavaFX…"));
         content.getChildren().getFirst().setStyle("-fx-font-size: 16px; -fx-padding: 24px;");
         root.setCenter(content);
@@ -102,7 +104,14 @@ public final class BrowserProbeApplication extends Application {
                         status.setText(engine.kind() == EngineKind.SIMULATED
                                 ? "MODO SIMULADO — nenhum Chromium foi iniciado."
                                 : "JCEF real iniciado; conteúdo de teste restrito a loopback.");
-                        Platform.runLater(() -> created.navigate(probeServer.pageUri()));
+                        if (Boolean.getBoolean("browser.smoke")) {
+                            stage.setAlwaysOnTop(true);
+                            stage.toFront();
+                            stage.requestFocus();
+                        }
+                        URI initialPage = Boolean.getBoolean("browser.smoke")
+                                ? probeServer.pageUri().resolve("?smoke") : probeServer.pageUri();
+                        Platform.runLater(() -> created.navigate(initialPage));
                         runSmokeIfRequested(stage, probeServer, created, status);
                     }));
 
@@ -155,7 +164,7 @@ public final class BrowserProbeApplication extends Application {
                     Platform.runLater(() -> {
                         stage.hide();
                         Platform.exit();
-                        System.exit(0);
+                        System.exit(applicationExitCode);
                     });
                 }
             });
@@ -191,19 +200,68 @@ public final class BrowserProbeApplication extends Application {
                 if (!"127.0.0.1".equals(loaded.getHost())) {
                     throw new IllegalStateException("A página inicial não veio do loopback.");
                 }
+                awaitCondition(() -> server.deniedFrameAttempts() > 0, Duration.ofSeconds(5),
+                        "A ação de teste do subframe não foi executada.");
+                awaitEvent(jcef, JcefBrowserEngine.ProbeEvent.BLOCKED_SUBFRAME,
+                        "A navegação do subframe para outra origem não foi bloqueada.");
+                if (server.receiverNavigationRequests() != 0) {
+                    throw new IllegalStateException("O destino do subframe recebeu uma navegação.");
+                }
                 if (created.navigate(server.receiverUri()).allowed()) {
                     throw new IllegalStateException("O destino direto não foi negado.");
                 }
                 if (!created.navigate(server.redirectUri()).allowed()) {
                     throw new IllegalStateException("A origem local de redirecionamento deveria ser permitida.");
                 }
-                if (!jcef.awaitBlockedNavigation(Duration.ofSeconds(15))) {
-                    throw new IllegalStateException("O redirecionamento não autorizado não foi bloqueado.");
+                awaitEvent(jcef, JcefBrowserEngine.ProbeEvent.BLOCKED_REDIRECT,
+                        "O redirecionamento para outra origem não foi bloqueado.");
+
+                awaitCondition(() -> server.popupAttempts() > 0, Duration.ofSeconds(5),
+                        "A página não solicitou o pop-up de teste.");
+                awaitEvent(jcef, JcefBrowserEngine.ProbeEvent.POPUP_DENIED,
+                        "A solicitação de pop-up não foi observada e negada.");
+                if (server.popupLoads() != 0) {
+                    throw new IllegalStateException("A janela auxiliar alcançou seu destino local.");
+                }
+
+                awaitCondition(() -> server.downloadAttempts() > 0, Duration.ofSeconds(3),
+                        "O clique fÃ­sico nÃ£o alcanÃ§ou o controle de download.");
+                awaitEvent(jcef, JcefBrowserEngine.ProbeEvent.DOWNLOAD_DENIED,
+                        "A solicitação de download não foi observada.");
+                if (server.downloadRequests() != 0) {
+                    throw new IllegalStateException("O pedido de download chegou ao servidor antes do bloqueio.");
+                }
+
+                for (String kind : java.util.List.of("file-link", "data-link", "file-frame", "data-frame",
+                        "file-main", "data-main")) {
+                    awaitCondition(() -> server.schemeAttempts(kind) > 0, Duration.ofSeconds(5),
+                            "A tentativa de esquema nÃ£o foi acionada: " + kind);
+                    awaitCondition(() -> server.schemeResults(kind) > 0, Duration.ofSeconds(5),
+                            "A pÃ¡gina nÃ£o confirmou a negaÃ§Ã£o do esquema: " + kind);
+                }
+                if (server.schemeFrameLoads("file-frame") > 0 || server.schemeFrameLoads("data-frame") > 0
+                        || jcef.observed(JcefBrowserEngine.ProbeEvent.UNSAFE_SCHEME_OPENED)) {
+                    throw new IllegalStateException("Um destino file:/data: foi aberto ou executado.");
+                }
+                awaitEvent(jcef, JcefBrowserEngine.ProbeEvent.BLOCKED_EXTERNAL_SCHEME,
+                        "The synthetic external protocol was not denied.");
+
+                if (server.receiverNavigationRequests() != 0 || server.popupLoads() != 0) {
+                    throw new IllegalStateException("Um destino bloqueado alcançou seu receptor ou gerou arquivo.");
                 }
                 if (server.receivedPayloads() != 0) {
                     throw new IllegalStateException("O receptor recebeu conteúdo durante o smoke test.");
                 }
-                String result = "JCEF_SMOKE_PASS: página local carregada; destino direto e redirecionamento negados; receptor=0.";
+                String result = "JCEF_SMOKE_PASS: subframe externo, redirecionamento, pop-up, download e esquemas "
+                        + "file/data/protocolo externo negados; download cancelado antes do pedido; receptor=0.";
+                System.out.println("JCEF_SCHEME_EVIDENCE: file-callback="
+                        + jcef.observed(JcefBrowserEngine.ProbeEvent.BLOCKED_FILE_SCHEME)
+                        + ", data-callback="
+                        + jcef.observed(JcefBrowserEngine.ProbeEvent.BLOCKED_INLINE_SCHEME)
+                        + ", file-frame-load=" + server.schemeFrameLoads("file-frame")
+                        + ", data-frame-load=" + server.schemeFrameLoads("data-frame")
+                        + ", unsafe-load-start="
+                        + jcef.observed(JcefBrowserEngine.ProbeEvent.UNSAFE_SCHEME_OPENED));
                 System.out.println(result);
                 Platform.runLater(() -> {
                     status.setText(result);
@@ -215,13 +273,38 @@ public final class BrowserProbeApplication extends Application {
                 System.err.println(result);
                 Platform.runLater(() -> {
                     status.setText(result);
-                    closeAfterSmoke(stage);
+                    closeAfterSmoke(stage, 1);
                 });
             }
         }, startupExecutor);
     }
 
-    private static void closeAfterSmoke(Stage stage) {
+    private static void awaitEvent(JcefBrowserEngine engine, JcefBrowserEngine.ProbeEvent event,
+                                   String failureMessage) throws InterruptedException {
+        if (!engine.awaitProbeEvent(event, Duration.ofSeconds(10))) {
+            throw new IllegalStateException(failureMessage);
+        }
+    }
+
+    private static void awaitCondition(java.util.function.BooleanSupplier condition, Duration timeout,
+                                       String failureMessage) throws InterruptedException {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        while (System.nanoTime() < deadline) {
+            if (condition.getAsBoolean()) {
+                return;
+            }
+            Thread.sleep(20);
+        }
+        throw new IllegalStateException(failureMessage);
+    }
+
+
+    private void closeAfterSmoke(Stage stage) {
+        closeAfterSmoke(stage, 0);
+    }
+
+    private void closeAfterSmoke(Stage stage, int exitCode) {
+        applicationExitCode = exitCode;
         PauseTransition pause = new PauseTransition(javafx.util.Duration.seconds(1));
         pause.setOnFinished(event -> stage.fireEvent(
                 new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST)));

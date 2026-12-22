@@ -26,8 +26,25 @@ class NavigationPolicyTest {
     @Test
     void deniesUnsupportedSchemesAndUserInfo() {
         assertFalse(policy.allows(URI.create("file:///tmp/page.html")));
+        assertFalse(policy.allows(URI.create("data:text/html,probe")));
         assertFalse(policy.allows(URI.create("javascript:alert(1)")));
+        assertFalse(policy.allows(URI.create("ia-gateway-probe://blocked")));
         assertFalse(policy.allows(URI.create("http://user@127.0.0.1:18080/allowed")));
+    }
+
+    @Test
+    void appliesTheSameOriginRuleToMainFramesAndSubframes() {
+        assertTrue(policy.allows(URI.create("http://127.0.0.1:18080/frame")));
+        assertFalse(policy.allows(URI.create("http://127.0.0.1:18081/frame")));
+        assertFalse(policy.allows(URI.create("https://127.0.0.1:18080/frame")));
+    }
+
+    @Test
+    void permitsHttpsOnlyWhenItsOriginIsExplicitlyConfigured() {
+        NavigationPolicy httpsPolicy = new NavigationPolicy(
+                Set.of(URI.create("https://127.0.0.1:18443/")));
+        assertTrue(httpsPolicy.allows(URI.create("https://127.0.0.1:18443/frame")));
+        assertFalse(httpsPolicy.allows(URI.create("http://127.0.0.1:18443/frame")));
     }
 
     @Test

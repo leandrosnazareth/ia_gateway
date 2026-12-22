@@ -1,6 +1,7 @@
 package br.com.mgs.ai.browser.probe;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
@@ -8,6 +9,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
 class LocalProbeServerTest {
@@ -23,6 +26,11 @@ class LocalProbeServerTest {
 
             assertEquals(200, response.statusCode());
             assertTrue(response.body().contains("Página local controlada"));
+            assertTrue(response.body().contains("probe-data-frame-loaded"));
+            assertTrue(response.body().contains("attemptMainScheme"));
+            assertTrue(response.body().contains("attemptMainLink"));
+            assertTrue(response.body().contains(
+                    "data:text/html,%3Cscript%3Eparent.postMessage(%27probe-data-frame-loaded%27,%27*%27)%3C/script%3E"));
             assertTrue(server.pageUri().getHost().equals("127.0.0.1"));
             assertTrue(server.receiverUri().getHost().equals("127.0.0.1"));
         }
@@ -51,6 +59,70 @@ class LocalProbeServerTest {
                     HttpResponse.BodyHandlers.ofString());
             assertEquals("1", count.body());
         }
+    }
+
+    @Test
+    void exposesLoopbackOnlyNavigationCasesWithoutLoggingPayloads() throws Exception {
+        try (LocalProbeServer server = LocalProbeServer.start()) {
+            assertTrue(server.frameUri().getHost().equals("127.0.0.1"));
+            assertTrue(server.popupUri().getHost().equals("127.0.0.1"));
+            assertTrue(server.downloadUri().getHost().equals("127.0.0.1"));
+            assertTrue(server.receiverDocumentUri().getHost().equals("127.0.0.1"));
+            assertTrue(server.receiverDocumentUri().getPort() != server.pageUri().getPort());
+
+            HttpResponse<String> frame = get(server.frameUri());
+            HttpResponse<String> popup = get(server.popupUri());
+            HttpResponse<String> download = get(server.downloadUri());
+            HttpResponse<String> redirect = client.send(
+                    HttpRequest.newBuilder(server.redirectUri()).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+
+            assertEquals(200, frame.statusCode());
+            assertEquals(200, popup.statusCode());
+            assertEquals(200, download.statusCode());
+            assertTrue(download.headers().firstValue("Content-Disposition").orElse("")
+                    .contains("attachment"));
+            assertEquals(302, redirect.statusCode());
+            assertEquals(server.receiverUri(), URI.create(
+                    redirect.headers().firstValue("Location").orElseThrow()));
+            assertEquals(1, server.frameLoads());
+            assertEquals(1, server.popupLoads());
+            assertEquals(1, server.downloadRequests());
+            assertEquals(0, server.receiverNavigationRequests());
+            assertEquals(0, server.receivedPayloads());
+        }
+    }
+
+    @Test
+    void recordsOnlyAllowlistedSchemeProbeCounters() throws Exception {
+        try (LocalProbeServer server = LocalProbeServer.start()) {
+            assertEquals(204, get(server.pageUri().resolve("scheme-attempt?kind=data-frame")).statusCode());
+            assertEquals(204, get(server.pageUri().resolve("scheme-result?kind=data-frame")).statusCode());
+            assertEquals(204, get(server.pageUri().resolve("scheme-frame-loaded?kind=data-frame")).statusCode());
+            assertEquals(204, get(server.pageUri().resolve("scheme-attempt?kind=other")).statusCode());
+
+            assertEquals(1, server.schemeAttempts("data-frame"));
+            assertEquals(1, server.schemeResults("data-frame"));
+            assertEquals(1, server.schemeFrameLoads("data-frame"));
+            assertEquals(0, server.schemeAttempts("other"));
+        }
+    }
+
+    @Test
+    void removesSyntheticFileProbeOnClose() throws Exception {
+        LocalProbeServer server = LocalProbeServer.start();
+        Path syntheticFile = Path.of(server.syntheticFileUri());
+        assertTrue(Files.exists(syntheticFile));
+        assertTrue(syntheticFile.startsWith(Path.of(System.getProperty("java.io.tmpdir"))));
+
+        server.close();
+
+        assertFalse(Files.exists(syntheticFile));
+    }
+
+    private HttpResponse<String> get(URI uri) throws Exception {
+        return client.send(HttpRequest.newBuilder(uri).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
     }
 
     private HttpResponse<String> post(URI gate) throws Exception {
