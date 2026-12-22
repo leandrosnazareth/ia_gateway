@@ -35,6 +35,8 @@ public final class JcefBrowserEngine implements BrowserEngine {
         BLOCKED_EXTERNAL_SCHEME,
         POPUP_DENIED,
         DOWNLOAD_DENIED,
+        BLOCKED_BACKGROUND_HTTP,
+        BLOCKED_WEBSOCKET,
         UNSAFE_SCHEME_OPENED
     }
 
@@ -118,8 +120,20 @@ public final class JcefBrowserEngine implements BrowserEngine {
                     observe(ProbeEvent.DOWNLOAD_DENIED);
                     return cancelResource();
                 }
-                if (isNavigation && !isHttpScheme(address)) {
-                    observe(schemeEvent(address));
+                try {
+                    URI resource = URI.create(address);
+                    if ("ws".equalsIgnoreCase(resource.getScheme())
+                            || "wss".equalsIgnoreCase(resource.getScheme())) {
+                        observe(ProbeEvent.BLOCKED_WEBSOCKET);
+                        return cancelResource();
+                    }
+                    if (!isHttpScheme(address) || !JcefBrowserEngine.this.policy.allows(resource)) {
+                        observe(isHttpScheme(address) ? ProbeEvent.BLOCKED_BACKGROUND_HTTP
+                                : schemeEvent(address));
+                        return cancelResource();
+                    }
+                } catch (RuntimeException exception) {
+                    observe(ProbeEvent.BLOCKED_BACKGROUND_HTTP);
                     return cancelResource();
                 }
                 return new CefResourceRequestHandlerAdapter() {

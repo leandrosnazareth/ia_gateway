@@ -109,6 +109,34 @@ class LocalProbeServerTest {
     }
 
     @Test
+    void recordsBackgroundAttemptAndDoesNotExposePostedContent() throws Exception {
+        try (LocalProbeServer server = LocalProbeServer.start()) {
+            HttpResponse<Void> response = client.send(
+                    HttpRequest.newBuilder(server.telemetryUri())
+                            .POST(HttpRequest.BodyPublishers.ofString("DADO-SINTETICO-NAO-RETIDO"))
+                            .build(), HttpResponse.BodyHandlers.discarding());
+
+            assertEquals(204, response.statusCode());
+            assertEquals(1, server.backgroundRequests());
+        }
+    }
+
+    @Test
+    void pageOffersBackgroundHttpAndWebSocketProbesOnlyOnLoopback() throws Exception {
+        try (LocalProbeServer server = LocalProbeServer.start()) {
+            HttpResponse<String> response = client.send(
+                    HttpRequest.newBuilder(server.pageUri()).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+
+            assertTrue(server.telemetryUri().getHost().equals("127.0.0.1"));
+            assertTrue(server.webSocketUri().getHost().equals("127.0.0.1"));
+            assertTrue(response.body().contains("attemptBackgroundHttp"));
+            assertTrue(response.body().contains("attemptWebSocket"));
+            assertTrue(response.body().contains("DADO-SINTETICO-HTTP"));
+        }
+    }
+
+    @Test
     void removesSyntheticFileProbeOnClose() throws Exception {
         LocalProbeServer server = LocalProbeServer.start();
         Path syntheticFile = Path.of(server.syntheticFileUri());

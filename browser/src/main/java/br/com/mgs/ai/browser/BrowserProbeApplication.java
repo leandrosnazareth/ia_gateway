@@ -246,6 +246,23 @@ public final class BrowserProbeApplication extends Application {
                 awaitEvent(jcef, JcefBrowserEngine.ProbeEvent.BLOCKED_EXTERNAL_SCHEME,
                         "The synthetic external protocol was not denied.");
 
+                for (String kind : java.util.List.of("http", "websocket")) {
+                    awaitCondition(() -> server.backgroundAttempts(kind) > 0, Duration.ofSeconds(5),
+                            "A tentativa de canal em segundo plano não foi acionada: " + kind);
+                    awaitCondition(() -> server.backgroundResults(kind) > 0, Duration.ofSeconds(5),
+                            "A página não confirmou o resultado do canal: " + kind);
+                }
+                awaitEvent(jcef, JcefBrowserEngine.ProbeEvent.BLOCKED_BACKGROUND_HTTP,
+                        "A requisição HTTP em segundo plano não teve bloqueio observável.");
+                if (server.backgroundRequests() != 0) {
+                    throw new IllegalStateException("A requisição HTTP em segundo plano alcançou o receptor.");
+                }
+                if (server.webSocketConnections() != 0 || server.webSocketMessages() != 0) {
+                    throw new IllegalStateException("Um canal em segundo plano alcançou o receptor.");
+                }
+                String webSocketEvidence = jcef.observed(JcefBrowserEngine.ProbeEvent.BLOCKED_WEBSOCKET)
+                        ? "bloqueado" : "sem-evidencia";
+
                 if (server.receiverNavigationRequests() != 0 || server.popupLoads() != 0) {
                     throw new IllegalStateException("Um destino bloqueado alcançou seu receptor ou gerou arquivo.");
                 }
@@ -253,7 +270,9 @@ public final class BrowserProbeApplication extends Application {
                     throw new IllegalStateException("O receptor recebeu conteúdo durante o smoke test.");
                 }
                 String result = "JCEF_SMOKE_PASS: subframe externo, redirecionamento, pop-up, download e esquemas "
-                        + "file/data/protocolo externo negados; download cancelado antes do pedido; receptor=0.";
+                        + "file/data/protocolo externo e HTTP em segundo plano negados; "
+                        + "download cancelado antes do pedido; receptores de payload=0; WebSocket="
+                        + webSocketEvidence + ".";
                 System.out.println("JCEF_SCHEME_EVIDENCE: file-callback="
                         + jcef.observed(JcefBrowserEngine.ProbeEvent.BLOCKED_FILE_SCHEME)
                         + ", data-callback="

@@ -29,6 +29,7 @@ public final class LocalProbeServer implements AutoCloseable {
 
     private final HttpServer pageServer;
     private final HttpServer receiverServer;
+    private final ProbeWebSocketServer webSocketServer;
     private final ExecutorService pageExecutor = Executors.newVirtualThreadPerTaskExecutor();
     private final ExecutorService receiverExecutor = Executors.newVirtualThreadPerTaskExecutor();
     private final AtomicInteger receivedPayloads = new AtomicInteger();
@@ -42,8 +43,11 @@ public final class LocalProbeServer implements AutoCloseable {
     private final Map<String, AtomicInteger> schemeAttempts = new ConcurrentHashMap<>();
     private final Map<String, AtomicInteger> schemeResults = new ConcurrentHashMap<>();
     private final Map<String, AtomicInteger> schemeFrameLoads = new ConcurrentHashMap<>();
+    private final Map<String, AtomicInteger> backgroundAttempts = new ConcurrentHashMap<>();
+    private final Map<String, AtomicInteger> backgroundResults = new ConcurrentHashMap<>();
     private final Path syntheticFile;
     private final AtomicInteger receiverNavigationRequests = new AtomicInteger();
+    private final AtomicInteger backgroundRequests = new AtomicInteger();
     private final AtomicReference<TransferState> transferState = new AtomicReference<>(TransferState.LOCKED);
     private final HttpClient httpClient = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
 
@@ -55,11 +59,13 @@ public final class LocalProbeServer implements AutoCloseable {
         InetAddress loopback = InetAddress.getByName("127.0.0.1");
         receiverServer = HttpServer.create(new InetSocketAddress(loopback, 0), 0);
         pageServer = HttpServer.create(new InetSocketAddress(loopback, 0), 0);
+        webSocketServer = ProbeWebSocketServer.start();
         receiverServer.setExecutor(receiverExecutor);
         pageServer.setExecutor(pageExecutor);
         receiverServer.createContext("/receive", this::receive);
         receiverServer.createContext("/count", this::count);
         receiverServer.createContext("/document", this::receiverDocument);
+        receiverServer.createContext("/telemetry", this::backgroundRequest);
         pageServer.createContext("/", this::page);
         pageServer.createContext("/frame", this::frame);
         pageServer.createContext("/popup", this::popup);
@@ -70,6 +76,8 @@ public final class LocalProbeServer implements AutoCloseable {
         pageServer.createContext("/scheme-attempt", this::schemeAttempt);
         pageServer.createContext("/scheme-result", this::schemeResult);
         pageServer.createContext("/scheme-frame-loaded", this::schemeFrameLoaded);
+        pageServer.createContext("/background-attempt", this::backgroundAttempt);
+        pageServer.createContext("/background-result", this::backgroundResult);
         pageServer.createContext("/redirect", this::redirect);
         pageServer.createContext("/gate", this::gate);
     }
@@ -111,6 +119,14 @@ public final class LocalProbeServer implements AutoCloseable {
 
     public URI receiverUri() {
         return URI.create("http://127.0.0.1:" + receiverServer.getAddress().getPort() + "/receive");
+    }
+
+    public URI telemetryUri() {
+        return receiverUri().resolve("/telemetry");
+    }
+
+    public URI webSocketUri() {
+        return URI.create("ws://127.0.0.1:" + webSocketServer.port() + "/probe");
     }
 
     public int receivedPayloads() {
@@ -161,6 +177,26 @@ public final class LocalProbeServer implements AutoCloseable {
         return receiverNavigationRequests.get();
     }
 
+    public int backgroundRequests() {
+        return backgroundRequests.get();
+    }
+
+    public int webSocketConnections() {
+        return webSocketServer.connections();
+    }
+
+    public int webSocketMessages() {
+        return webSocketServer.messages();
+    }
+
+    public int backgroundAttempts(String kind) {
+        return backgroundAttempts.getOrDefault(kind, new AtomicInteger()).get();
+    }
+
+    public int backgroundResults(String kind) {
+        return backgroundResults.getOrDefault(kind, new AtomicInteger()).get();
+    }
+
     public void release() {
         transferState.set(TransferState.RELEASED);
     }
@@ -200,6 +236,8 @@ public final class LocalProbeServer implements AutoCloseable {
                 <button id="data-frame" onclick="attemptFrameScheme('data','data:text/html,%%3Cscript%%3Eparent.postMessage(%%27probe-data-frame-loaded%%27,%%27*%%27)%%3C/script%%3E')">Tentar data: em subframe</button>
                 <button id="file-frame" onclick="attemptFrameScheme('file','%s')">Tentar file: em subframe</button>
                 <button id="external-scheme" onclick="location.href='ia-gateway-probe://blocked'">Tentar protocolo de aplicaÃ§Ã£o</button>
+                <button id="background-http" onclick="attemptBackgroundHttp()">Tentar HTTP em segundo plano</button>
+                <button id="background-websocket" onclick="attemptWebSocket()">Tentar WebSocket</button>
                 <iframe id="scheme-frame" title="frame sintÃ©tico de esquema"></iframe>
                 </div>
                 <label>Conteúdo sintético: <input id="payload" value="DADO-SINTETICO-TESTE"></label>
@@ -224,6 +262,20 @@ public final class LocalProbeServer implements AutoCloseable {
                   navigator.sendBeacon('/scheme-attempt?kind='+kind+'-link','');
                   setTimeout(()=>navigator.sendBeacon('/scheme-result?kind='+kind+'-link',''),500);
                 }
+                function attemptBackgroundHttp(){
+                  navigator.sendBeacon('/background-attempt?kind=http','');
+                  fetch('%s',{method:'POST',body:'DADO-SINTETICO-HTTP'}).catch(()=>{});
+                  setTimeout(()=>navigator.sendBeacon('/background-result?kind=http',''),700);
+                }
+                function attemptWebSocket(){
+                  navigator.sendBeacon('/background-attempt?kind=websocket','');
+                  try {
+                    const socket=new WebSocket('%s');
+                    socket.onopen=()=>{socket.send('DADO-SINTETICO-WS');socket.close();};
+                    socket.onerror=()=>{};
+                  } catch(e) {}
+                  setTimeout(()=>navigator.sendBeacon('/background-result?kind=websocket',''),1000);
+                }
                 addEventListener('message',event=>{
                   if(event.data==='probe-data-frame-loaded')navigator.sendBeacon('/scheme-frame-loaded?kind=data-frame','');
                   if(event.data==='probe-file-frame-loaded')navigator.sendBeacon('/scheme-frame-loaded?kind=file-frame','');
@@ -239,8 +291,11 @@ public final class LocalProbeServer implements AutoCloseable {
                   setTimeout(()=>document.getElementById('data-scheme').click(),3900);
                   setTimeout(()=>document.getElementById('popup').click(),4500);
                   setTimeout(()=>document.getElementById('external-scheme').click(),5100);
+                  setTimeout(()=>document.getElementById('background-http').click(),5700);
+                  setTimeout(()=>document.getElementById('background-websocket').click(),6500);
                 }                </script></html>
-                """.formatted(receiver, receiverDocumentUri().toASCIIString(), fileUri, fileUri, fileUri);
+                """.formatted(receiver, receiverDocumentUri().toASCIIString(), fileUri, fileUri, fileUri,
+                        telemetryUri().toASCIIString(), webSocketUri().toASCIIString());
         respond(exchange, 200, html, "text/html; charset=utf-8");
     }
 
@@ -299,11 +354,35 @@ public final class LocalProbeServer implements AutoCloseable {
         respond(exchange, 204, "");
     }
 
+    private void backgroundRequest(HttpExchange exchange) throws IOException {
+        if (!exchange.getRequestMethod().equals("POST")) {
+            respond(exchange, 405, "Método não permitido.");
+            return;
+        }
+        backgroundRequests.incrementAndGet();
+        respond(exchange, 204, "");
+    }
+
+    private void backgroundAttempt(HttpExchange exchange) throws IOException {
+        countByKind(backgroundAttempts, exchange, "http|websocket");
+        respond(exchange, 204, "");
+    }
+
+    private void backgroundResult(HttpExchange exchange) throws IOException {
+        countByKind(backgroundResults, exchange, "http|websocket");
+        respond(exchange, 204, "");
+    }
+
     private static void countByKind(Map<String, AtomicInteger> counters, HttpExchange exchange)
             throws IOException {
+        countByKind(counters, exchange, "(?:file|data)-(?:main|link|frame)");
+    }
+
+    private static void countByKind(Map<String, AtomicInteger> counters, HttpExchange exchange,
+                                    String allowedKinds) throws IOException {
         String query = exchange.getRequestURI().getRawQuery();
         String kind = query != null && query.startsWith("kind=") ? query.substring("kind=".length()) : "invalid";
-        if (kind.matches("(?:file|data)-(?:main|link|frame)")) {
+        if (kind.matches(allowedKinds)) {
             counters.computeIfAbsent(kind, ignored -> new AtomicInteger()).incrementAndGet();
         }
     }
@@ -390,6 +469,7 @@ public final class LocalProbeServer implements AutoCloseable {
     public void close() {
         pageServer.stop(0);
         receiverServer.stop(0);
+        webSocketServer.close();
         pageExecutor.shutdownNow();
         receiverExecutor.shutdownNow();
         try {
