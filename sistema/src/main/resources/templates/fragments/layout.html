@@ -28,7 +28,9 @@
           <div class="cap">Administração</div>
           <a th:href="@{/admin}" th:attr="aria-current=${activePage == 'admin'} ? 'page' : null"
              th:classappend="${activePage == 'admin'} ? 'on' : ''">Visão geral</a>
-          <span class="portal-menu-disabled" aria-disabled="true">Colaboradores <small>Em breve</small></span>
+          <a th:href="@{/admin/colaboradores}"
+             th:attr="aria-current=${activePage == 'collaborators'} ? 'page' : null"
+             th:classappend="${activePage == 'collaborators'} ? 'on' : ''">Colaboradores</a>
           <span class="portal-menu-disabled" aria-disabled="true">IAs e agentes <small>Em breve</small></span>
           <span class="portal-menu-disabled" aria-disabled="true">Proteção de dados <small>Em breve</small></span>
           <span class="portal-menu-disabled" aria-disabled="true">Auditoria e relatórios <small>Em breve</small></span>

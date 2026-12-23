@@ -1,34 +1,64 @@
 # Servidor ia_gateway
 
-O servidor requer Java 21, PostgreSQL e um provedor OIDC compatível com Keycloak para autenticação. H2 existe somente no escopo de testes; ele não é usado como banco de execução do servidor.
+O servidor requer Java 21. O perfil `local` é o padrão e usa H2 persistente em `sistema/data/`, sem exigir PostgreSQL ou um provedor OIDC para iniciar. Quando não há cliente OIDC configurado, as rotas protegidas permanecem negadas.
 
-## Configuração local no Windows
+## Executar localmente no Windows
 
-Configure as variáveis na sessão PowerShell antes de iniciar a aplicação. Os valores abaixo são exemplos locais e não devem ser reutilizados em ambientes compartilhados:
+No PowerShell, na pasta `sistema`:
 
 ```powershell
-$env:IA_GATEWAY_DB_URL = 'jdbc:postgresql://localhost:5432/ia_gateway'
-$env:IA_GATEWAY_DB_USERNAME = '<usuario-local-do-postgresql>'
-$env:IA_GATEWAY_DB_PASSWORD = '<senha-local-do-postgresql>'
-$env:OIDC_ISSUER_URI = 'http://localhost:8080/realms/ia-gateway'
-$env:OIDC_CLIENT_ID = '<client-id-configurado-no-keycloak>'
-$env:OIDC_CLIENT_SECRET = '<segredo-configurado-no-keycloak>'
+$env:SPRING_PROFILES_ACTIVE = 'local'
+./mvnw.cmd spring-boot:run
 ```
 
-Ative a configuração OIDC definindo `$env:SPRING_PROFILES_ACTIVE = 'oidc'` na mesma sessão PowerShell antes de iniciar. O cliente OIDC deve permitir o callback `http://localhost:8080/login/oauth2/code/keycloak` e emitir a função `ADMIN` no claim `roles` ou `realm_access.roles` para administradores.
+O perfil local já é o padrão, então `SPRING_PROFILES_ACTIVE` pode ser omitido. As migrações Flyway são aplicadas ao arquivo H2 na inicialização; o arquivo é mantido entre reinicializações e não deve ser versionado.
 
-Depois, na pasta `sistema`, execute `./mvnw.cmd spring-boot:run`.
+## Configurar OIDC no Windows
 
-Se PostgreSQL ou Keycloak não estiverem configurados, a integração permanece pendente. Não use troca de perfil, conta demonstrativa nem dados do protótipo para contornar essa condição. Nenhum segredo deve ser salvo neste arquivo, em `application.properties` ou no Git.
+O perfil `oidc` ativa o login OAuth2/OIDC. Defina os valores fornecidos pelo ambiente na sessão PowerShell e ative os dois perfis:
+
+```powershell
+$env:OIDC_ISSUER_URI = '<issuer-uri-do-ambiente>'
+$env:OIDC_CLIENT_ID = '<client-id-do-ambiente>'
+$env:OIDC_CLIENT_SECRET = '<segredo-fornecido-fora-do-repositorio>'
+$env:SPRING_PROFILES_ACTIVE = 'local,oidc'
+./mvnw.cmd spring-boot:run
+```
+
+O cliente OIDC deve permitir o callback `http://localhost:8080/login/oauth2/code/keycloak` e emitir a função `ADMIN` no claim `roles` ou `realm_access.roles` para administradores. O primeiro login cria o registro local do colaborador. Não salve credenciais reais neste arquivo, nos arquivos `application*.properties` ou no Git.
+
+A lista de colaboradores contém somente pessoas que concluíram o primeiro login OIDC. A permissão de Llama local é persistida e auditada, mas ainda não está ligada a uma rota de inferência; não há chamada ao Ollama nesta etapa.
+
+## Preparação para PostgreSQL
+
+O perfil `postgres` lê a URL e as credenciais das variáveis `IA_GATEWAY_DB_URL`, `IA_GATEWAY_DB_USERNAME` e `IA_GATEWAY_DB_PASSWORD`. Ative-o apenas quando o banco e os valores forem fornecidos pelo ambiente:
+
+```powershell
+$env:IA_GATEWAY_DB_URL = '<jdbc-url-fornecida-pelo-ambiente>'
+$env:IA_GATEWAY_DB_USERNAME = '<usuario-fornecido-pelo-ambiente>'
+$env:IA_GATEWAY_DB_PASSWORD = '<segredo-fornecido-pelo-ambiente>'
+$env:SPRING_PROFILES_ACTIVE = 'postgres,oidc'
+./mvnw.cmd spring-boot:run
+```
+
+O perfil PostgreSQL está preparado, mas a migração e a operação contra PostgreSQL ainda precisam de validação de integração antes de serem consideradas concluídas.
 
 ## Testes
 
-Os testes usam banco H2 efêmero e valores OIDC locais sem conexão a um provedor. Esses testes validam a aplicação e seus controles, não comprovam integração real com PostgreSQL ou Keycloak.
+Os testes usam H2 em memória e configurações OIDC sintéticas, sem conexão a um provedor. Eles não comprovam integração real com PostgreSQL, Keycloak ou Ollama.
+
+Com Java 21 selecionado em `JAVA_HOME`, execute:
+
+```powershell
+./mvnw.cmd test
+```
 
 ## Evidências do portal inicial
 
-- Com Java 21 selecionado em `JAVA_HOME`, `./mvnw.cmd test` concluiu com **5 testes aprovados**, incluindo acesso anônimo, colaborador sem papel administrativo, renderização das páginas e os quatro estados compartilhados.
-- Os testes de persistência usam somente H2 em escopo de teste. Não foi validada conexão com PostgreSQL nem com Keycloak/AD; essas dependências continuam pendentes de configuração e homologação.
+- A suíte anterior do portal concluiu com **5 testes aprovados**, incluindo acesso anônimo, colaborador sem papel administrativo, renderização das páginas e estados compartilhados.
+- A verificação da migração Flyway em H2 concluiu com **2 testes aprovados**; uma base H2 nova recebeu as tabelas de colaborador, permissão e auditoria.
+- A suíte atual cobre provisionamento e ciclo sintético de concessão/revogação para Camila, além da autorização administrativa e dos estados da listagem.
+- Não foi validada conexão real com PostgreSQL, Keycloak/AD ou Ollama; essas integrações continuam pendentes.
 
 ## Correspondência com as referências
 

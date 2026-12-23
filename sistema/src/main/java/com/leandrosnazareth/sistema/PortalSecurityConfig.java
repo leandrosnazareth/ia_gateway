@@ -8,6 +8,8 @@ import java.util.Set;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -15,17 +17,33 @@ import org.springframework.security.core.authority.mapping.GrantedAuthoritiesMap
 import org.springframework.security.oauth2.core.oidc.user.OidcUserAuthority;
 import org.springframework.security.web.SecurityFilterChain;
 
+import com.leandrosnazareth.sistema.collaborator.EmployeeLoginSuccessHandler;
+
 @Configuration
 public class PortalSecurityConfig {
 
 	@Bean
-	SecurityFilterChain portalSecurityFilterChain(HttpSecurity http) throws Exception {
+	SecurityFilterChain portalSecurityFilterChain(
+			HttpSecurity http,
+			ObjectProvider<ClientRegistrationRepository> registrations,
+			EmployeeLoginSuccessHandler employeeLoginSuccessHandler) throws Exception {
+		if (registrations.getIfAvailable() == null) {
+			http.authorizeHttpRequests(authorize -> authorize
+				.requestMatchers("/mgs/**", "/marca.svg", "/error").permitAll()
+				.anyRequest().denyAll())
+				.formLogin(form -> form.disable())
+				.httpBasic(basic -> basic.disable());
+			return http.build();
+		}
+
 		http.authorizeHttpRequests(authorize -> authorize
-			.requestMatchers("/mgs/**", "/marca.svg", "/error").permitAll()
-			.requestMatchers("/admin", "/admin/**").hasRole("ADMIN")
-			.anyRequest().authenticated())
-			.oauth2Login(oauth2 -> oauth2.userInfoEndpoint(userInfo ->
-				userInfo.userAuthoritiesMapper(oidcRoleAuthoritiesMapper())))
+				.requestMatchers("/mgs/**", "/marca.svg", "/error").permitAll()
+				.requestMatchers("/admin", "/admin/**").hasRole("ADMIN")
+				.anyRequest().authenticated())
+			.oauth2Login(oauth2 -> oauth2
+				.userInfoEndpoint(userInfo ->
+					userInfo.userAuthoritiesMapper(oidcRoleAuthoritiesMapper()))
+				.successHandler(employeeLoginSuccessHandler))
 			.formLogin(form -> form.disable())
 			.httpBasic(basic -> basic.disable());
 		return http.build();

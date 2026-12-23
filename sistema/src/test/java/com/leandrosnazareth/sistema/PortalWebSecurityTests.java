@@ -1,5 +1,7 @@
 package com.leandrosnazareth.sistema;
 
+import java.time.OffsetDateTime;
+import java.util.UUID;
 import java.util.Locale;
 
 import org.junit.jupiter.api.Test;
@@ -8,12 +10,19 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
+import com.leandrosnazareth.sistema.collaborator.Employee;
+import com.leandrosnazareth.sistema.collaborator.EmployeeRepository;
+import com.leandrosnazareth.sistema.permissions.LlamaAccessAuthorizationService;
+
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -27,6 +36,12 @@ class PortalWebSecurityTests {
 
 	@Autowired
 	private TemplateEngine templateEngine;
+
+	@Autowired
+	private EmployeeRepository employeeRepository;
+
+	@Autowired
+	private LlamaAccessAuthorizationService llamaAccessAuthorizationService;
 
 	@Test
 	void unauthenticatedRequestsCannotReadPortalPages() throws Exception {
@@ -54,6 +69,72 @@ class PortalWebSecurityTests {
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Visão geral")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Indicadores indisponíveis")))
 			.andExpect(content().string(org.hamcrest.Matchers.containsString("Integração de identidade pendente")));
+	}
+
+	@Test
+	void administratorCanSearchCollaboratorsAndOrdinaryUserCannotOpenDirectory() throws Exception {
+		String search = "BuscaMVC-" + UUID.randomUUID();
+		employeeRepository.saveAndFlush(employee("sub-" + UUID.randomUUID(), search));
+
+		mockMvc.perform(get("/admin/colaboradores").param("q", search)
+				.with(user("admin.directory-test").roles("ADMIN")))
+			.andExpect(status().isOk())
+			.andExpect(content().string(org.hamcrest.Matchers.containsString(search)))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Negado")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Justificativa")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"_csrf\"")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("aria-current=\"page\"")));
+
+		mockMvc.perform(get("/admin/colaboradores").with(user("colaborador.teste").roles("USER")))
+			.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void collaboratorDirectoryExplainsEmptySearchResults() throws Exception {
+		mockMvc.perform(get("/admin/colaboradores")
+				.param("q", "SemResultado-" + UUID.randomUUID())
+				.with(user("admin.empty-test").roles("ADMIN")))
+			.andExpect(status().isOk())
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Nenhum colaborador encontrado")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Ajuste a busca ou o filtro")));
+	}
+
+	@Test
+	void administratorCanGrantAccessByPostButOrdinaryUserIsDeniedEvenWithCsrf() throws Exception {
+		String adminSubject = "admin.mvc-" + UUID.randomUUID();
+		Employee admin = employeeRepository.saveAndFlush(employee(adminSubject, "Admin MVC"));
+		Employee target = employeeRepository.saveAndFlush(employee("target.mvc-" + UUID.randomUUID(), "Alvo MVC"));
+		mockMvc.perform(post("/admin/colaboradores/llama")
+				.param("employeeId", target.getId().toString())
+				.param("allowed", "true")
+				.param("justification", "Concessao de teste MVC")
+				.with(user(adminSubject).roles("ADMIN"))
+				.with(SecurityMockMvcRequestPostProcessors.csrf()))
+			.andExpect(status().is3xxRedirection());
+		assertTrue(llamaAccessAuthorizationService.isAllowed(target.getId()));
+
+		Employee noCsrfTarget = employeeRepository.saveAndFlush(employee(
+			"target.no-csrf-" + UUID.randomUUID(), "Alvo sem CSRF"));
+		mockMvc.perform(post("/admin/colaboradores/llama")
+				.param("employeeId", noCsrfTarget.getId().toString())
+				.param("allowed", "true")
+				.param("justification", "Requisicao sem token" )
+				.with(user(adminSubject).roles("ADMIN")))
+			.andExpect(status().isForbidden());
+		assertTrue(!llamaAccessAuthorizationService.isAllowed(noCsrfTarget.getId()));
+
+		mockMvc.perform(post("/admin/colaboradores/llama")
+				.param("employeeId", target.getId().toString())
+				.param("allowed", "false")
+				.param("justification", "Tentativa de colaborador")
+				.with(user("colaborador.mvc").roles("USER"))
+				.with(SecurityMockMvcRequestPostProcessors.csrf()))
+			.andExpect(status().isForbidden());
+		assertTrue(llamaAccessAuthorizationService.isAllowed(target.getId()));
+	}
+
+	private static Employee employee(String subject, String name) {
+		return new Employee(subject, name, null, "Departamento de teste", OffsetDateTime.now());
 	}
 
 	@Test

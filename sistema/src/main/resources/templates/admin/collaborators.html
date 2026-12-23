@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org"
+     th:replace="~{fragments/layout :: layout('Colaboradores', 'collaborators', true, ~{::pageContent})}">
+<section th:fragment="pageContent">
+  <div class="title">
+    <div><h1>Colaboradores</h1><p>Consulte os registros locais e administre o acesso ao Llama local.</p></div>
+  </div>
+
+  <div th:if="${successMessage}" class="notice" role="status" th:text="${successMessage}"></div>
+  <div th:if="${errorMessage}" class="notice error-notice" role="alert" th:text="${errorMessage}"></div>
+
+  <section class="box" aria-labelledby="directory-title">
+    <h2 id="directory-title">Diretório local</h2>
+    <p class="collaborator-help">Uma pessoa aparece após concluir o primeiro login OIDC. O acesso é negado por padrão.</p>
+
+    <form class="collaborator-filters" method="get" th:action="@{/admin/colaboradores}">
+      <div>
+        <label for="q">Buscar por nome ou departamento</label>
+        <input id="q" name="q" type="search" maxlength="100" th:value="${q}">
+      </div>
+      <div>
+        <label for="access">Acesso ao Llama local</label>
+        <select id="access" name="access">
+          <option value="all" th:selected="${access == 'all'}">Todos</option>
+          <option value="allowed" th:selected="${access == 'allowed'}">Concedido</option>
+          <option value="denied" th:selected="${access == 'denied'}">Negado</option>
+        </select>
+      </div>
+      <div>
+        <label for="sort">Ordenar por</label>
+        <select id="sort" name="sort">
+          <option value="name" th:selected="${sort == 'name'}">Nome</option>
+          <option value="department" th:selected="${sort == 'department'}">Departamento</option>
+          <option value="updated" th:selected="${sort == 'updated'}">Atualização recente</option>
+        </select>
+      </div>
+      <button class="primary" type="submit">Aplicar filtros</button>
+    </form>
+
+    <div th:if="${rows.isEmpty()}" class="empty collaborator-empty" role="status">
+      <h3>Nenhum colaborador encontrado</h3>
+      <p th:if="${q != '' or access != 'all'}">Ajuste a busca ou o filtro para consultar outros registros.</p>
+      <p th:if="${q == '' and access == 'all'}">O diretório será preenchido quando uma pessoa concluir o primeiro login OIDC.</p>
+    </div>
+
+    <div th:unless="${rows.isEmpty()}" class="tbl collaborator-table-wrap">
+      <table class="collaborator-table">
+        <caption class="sr-only">Colaboradores registrados e estado de acesso ao Llama local</caption>
+        <thead><tr><th scope="col">Colaborador</th><th scope="col">Departamento</th><th scope="col">Llama local</th><th scope="col">Ação</th></tr></thead>
+        <tbody>
+          <tr th:each="row : ${rows}">
+            <td><strong th:text="${row.employee.displayName}">Nome</strong><small class="employee-email" th:text="${row.employee.email ?: 'E-mail não informado'}">E-mail</small></td>
+            <td th:text="${row.employee.department ?: 'Não informado'}">Departamento</td>
+            <td><span class="badge" th:classappend="${row.llamaAllowed} ? ' green' : ' gray'" th:text="${row.llamaAllowed} ? 'Concedido' : 'Negado'">Negado</span></td>
+            <td>
+              <form method="post" th:action="@{/admin/colaboradores/llama}" class="permission-form">
+                <input type="hidden" name="employeeId" th:value="${row.employee.id}">
+                <input type="hidden" name="allowed" th:value="${!row.llamaAllowed}">
+                <label class="sr-only" th:for="|justification-${row.employee.id}|">Justificativa para alteração de acesso de <span th:text="${row.employee.displayName}">colaborador</span></label>
+                <input th:id="|justification-${row.employee.id}|" name="justification" type="text" maxlength="1000" required placeholder="Justificativa" autocomplete="off">
+                <button type="submit" th:classappend="${row.llamaAllowed} ? '' : ' primary'" th:text="${row.llamaAllowed} ? 'Revogar' : 'Conceder'">Conceder</button>
+              </form>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <nav th:if="${employeesPage.totalPages > 1}" class="pagination" aria-label="Paginação de colaboradores">
+      <a th:if="${employeesPage.hasPrevious()}" th:href="@{/admin/colaboradores(q=${q},access=${access},sort=${sort},page=${employeesPage.number - 1})}">Página anterior</a>
+      <span th:text="|Página ${employeesPage.number + 1} de ${employeesPage.totalPages}|">Página</span>
+      <a th:if="${employeesPage.hasNext()}" th:href="@{/admin/colaboradores(q=${q},access=${access},sort=${sort},page=${employeesPage.number + 1})}">Próxima página</a>
+    </nav>
+  </section>
+</section>
+</html>
