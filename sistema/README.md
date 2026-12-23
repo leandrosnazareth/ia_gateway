@@ -55,8 +55,9 @@ Com Java 21 selecionado em `JAVA_HOME`, execute:
 
 ## Evidências do portal inicial
 
-- A suíte anterior do portal concluiu com **5 testes aprovados**, incluindo acesso anônimo, colaborador sem papel administrativo, renderização das páginas e estados compartilhados.
-- A verificação da migração Flyway em H2 concluiu com **2 testes aprovados**; uma base H2 nova recebeu as tabelas de colaborador, permissão e auditoria.
+- `./mvnw.cmd verify` concluiu em Java 21 com **14 testes aprovados**, incluindo acesso anônimo, provisionamento OIDC sintético, corrida de criação, concessão/revogação de Camila sintética, auditoria e rotas MVC.
+- Uma base H2 nova recebeu as tabelas de colaborador, permissão e auditoria pela migração Flyway V1.
+- Uma base H2 persistente temporária iniciou vazia, recebeu a V1, preservou um registro sintético após reinício e voltou a iniciar com o esquema atualizado.
 - A suíte atual cobre provisionamento e ciclo sintético de concessão/revogação para Camila, além da autorização administrativa e dos estados da listagem.
 - Não foi validada conexão real com PostgreSQL, Keycloak/AD ou Ollama; essas integrações continuam pendentes.
 

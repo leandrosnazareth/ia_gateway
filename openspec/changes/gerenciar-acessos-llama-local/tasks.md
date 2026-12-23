@@ -21,12 +21,12 @@
 
 ## 4. AdministraÃ§Ã£o de colaboradores no portal â€” Fase 05
 
-- [ ] 4.1 Criar tela MVC de colaboradores com busca por nome/departamento, filtro de acesso local, ordenaÃ§Ã£o permitida e paginaÃ§Ã£o do servidor; verificar resultados e estado vazio com dados H2 de teste.
-- [ ] 4.2 Criar aÃ§Ã£o de conceder/revogar Llama com justificativa e feedback de resultado; verificar no teste MVC que um administrador consegue alterar e um colaborador comum nÃ£o consegue, inclusive por POST direto.
-- [ ] 4.3 Aplicar os fragmentos e estilos MGS UI existentes sem carregar o roteador do protÃ³tipo; verificar navegaÃ§Ã£o, CSRF, labels acessÃ­veis e indicaÃ§Ã£o clara de acesso atual.
-- [ ] 4.4 Documentar que a pessoa precisa concluir o primeiro login OIDC antes de aparecer e que a permissÃ£o ainda nÃ£o estÃ¡ ligada a uma rota de inferÃªncia; verificar a documentaÃ§Ã£o com a implementaÃ§Ã£o entregue.
+- [x] 4.1 Criar tela MVC de colaboradores com busca por nome/departamento, filtro de acesso local, ordenaÃ§Ã£o permitida e paginaÃ§Ã£o do servidor; verificar resultados e estado vazio com dados H2 de teste.
+- [x] 4.2 Criar aÃ§Ã£o de conceder/revogar Llama com justificativa e feedback de resultado; verificar no teste MVC que um administrador consegue alterar e um colaborador comum nÃ£o consegue, inclusive por POST direto.
+- [x] 4.3 Aplicar os fragmentos e estilos MGS UI existentes sem carregar o roteador do protÃ³tipo; verificar navegaÃ§Ã£o, CSRF, labels acessÃ­veis e indicaÃ§Ã£o clara de acesso atual.
+- [x] 4.4 Documentar que a pessoa precisa concluir o primeiro login OIDC antes de aparecer e que a permissÃ£o ainda nÃ£o estÃ¡ ligada a uma rota de inferÃªncia; verificar a documentaÃ§Ã£o com a implementaÃ§Ã£o entregue.
 
 ## 5. EvidÃªncias e limite de migraÃ§Ã£o â€” Fases 02 e 05
 
-- [ ] 5.1 Executar build e testes automatizados em Java 21 com H2, incluindo o aceite sintÃ©tico de conceder e revogar para Camila; registrar comandos e resultados sem dados reais.
-- [ ] 5.2 Verificar a aplicaÃ§Ã£o a partir de banco H2 vazio e reinicializaÃ§Ã£o com a mesma base local; registrar que persistÃªncia PostgreSQL, login em Keycloak real e chamada ao Ollama permanecem pendentes.
+- [x] 5.1 Executar build e testes automatizados em Java 21 com H2, incluindo o aceite sintÃ©tico de conceder e revogar para Camila; registrar comandos e resultados sem dados reais.
+- [x] 5.2 Verificar a aplicaÃ§Ã£o a partir de banco H2 vazio e reinicializaÃ§Ã£o com a mesma base local; registrar que persistÃªncia PostgreSQL, login em Keycloak real e chamada ao Ollama permanecem pendentes.
