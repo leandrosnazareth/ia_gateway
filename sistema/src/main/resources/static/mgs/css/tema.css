@@ -1,0 +1,17 @@
+/* Personalize as cores aqui, depois dos estilos da biblioteca. */
+body {
+  --blue: #2655d8;
+  --hover: #1a43b7;
+  --navy: #101f3c;
+  --ink: #172643;
+  --mut: #586984;
+  --green: #068576;
+  --red: #b43344;
+  --border: #dfe5ef;
+  --canvas: #f4f6fa;
+  color: var(--ink);
+  background: var(--canvas);
+}
+aside { background: var(--navy); }
+.primary:hover { background: var(--hover); }
+

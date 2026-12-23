@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org"
+     th:replace="~{fragments/layout :: layout('Visão geral', 'admin', true, ~{::pageContent})}">
+<section th:fragment="pageContent">
+  <div class="title">
+    <div><h1>Visão geral</h1><p>Atividade e governança do ambiente ia_gateway.</p></div>
+  </div>
+
+  <div th:replace="~{fragments/state :: status('unavailable', 'Indicadores indisponíveis', 'As fontes de atividade, créditos e auditoria ainda não estão integradas. Nenhuma métrica demonstrativa é exibida.')}"></div>
+
+  <section aria-labelledby="resumo-title">
+    <div class="title"><div><h2 id="resumo-title">Resumo do ambiente</h2>
+      <p>Os indicadores serão preenchidos quando os serviços correspondentes estiverem conectados.</p></div></div>
+    <div class="grid cards">
+      <article class="card"><span class="label">Colaboradores ativos</span><strong>Indisponível</strong><small>Integração de identidade pendente</small></article>
+      <article class="card"><span class="label">Mensagens</span><strong>Indisponível</strong><small>Serviço de conversas pendente</small></article>
+      <article class="card"><span class="label">Envios bloqueados</span><strong>Indisponível</strong><small>Proteção e auditoria pendentes</small></article>
+      <article class="card"><span class="label">Uso local</span><strong>Indisponível</strong><small>Integração Ollama pendente</small></article>
+    </div>
+  </section>
+
+  <div class="grid portal-two-columns">
+    <section class="box" aria-labelledby="atividade-title">
+      <h2 class="portal-card-title" id="atividade-title">Atividade recente</h2>
+      <div th:replace="~{fragments/state :: status('unavailable', 'Sem fonte de atividade', 'A consulta de eventos será habilitada após a integração de auditoria.')}"></div>
+    </section>
+    <section class="box" aria-labelledby="modulos-title">
+      <h2 class="portal-card-title" id="modulos-title">Módulos administrativos</h2>
+      <div class="portal-shortcut"><span class="sq" aria-hidden="true">1</span><span><strong>Colaboradores e permissões</strong><small>Gerenciamento disponível em uma próxima etapa.</small></span></div>
+      <div class="portal-shortcut"><span class="sq green" aria-hidden="true">2</span><span><strong>Destinos, agentes e créditos</strong><small>Configuração disponível em uma próxima etapa.</small></span></div>
+      <div class="portal-shortcut"><span class="sq" aria-hidden="true">3</span><span><strong>Proteção, auditoria e dispositivos</strong><small>Governança disponível em uma próxima etapa.</small></span></div>
+    </section>
+  </div>
+</section>
+</html>

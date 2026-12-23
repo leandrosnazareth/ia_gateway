@@ -1,0 +1,61 @@
+package com.leandrosnazareth.sistema;
+
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.authority.mapping.GrantedAuthoritiesMapper;
+import org.springframework.security.oauth2.core.oidc.user.OidcUserAuthority;
+import org.springframework.security.web.SecurityFilterChain;
+
+@Configuration
+public class PortalSecurityConfig {
+
+	@Bean
+	SecurityFilterChain portalSecurityFilterChain(HttpSecurity http) throws Exception {
+		http.authorizeHttpRequests(authorize -> authorize
+			.requestMatchers("/mgs/**", "/marca.svg", "/error").permitAll()
+			.requestMatchers("/admin", "/admin/**").hasRole("ADMIN")
+			.anyRequest().authenticated())
+			.oauth2Login(oauth2 -> oauth2.userInfoEndpoint(userInfo ->
+				userInfo.userAuthoritiesMapper(oidcRoleAuthoritiesMapper())))
+			.formLogin(form -> form.disable())
+			.httpBasic(basic -> basic.disable());
+		return http.build();
+	}
+
+	@Bean
+	GrantedAuthoritiesMapper oidcRoleAuthoritiesMapper() {
+		return authorities -> {
+			Set<GrantedAuthority> mapped = new HashSet<>(authorities);
+			for (GrantedAuthority authority : authorities) {
+				if (authority instanceof OidcUserAuthority oidcAuthority) {
+					Map<String, Object> claims = oidcAuthority.getAttributes();
+					addRoles(mapped, claims.get("roles"));
+					Object realmAccess = claims.get("realm_access");
+					if (realmAccess instanceof Map<?, ?> realmClaims) {
+						addRoles(mapped, realmClaims.get("roles"));
+					}
+				}
+			}
+			return mapped;
+		};
+	}
+
+	private static void addRoles(Set<GrantedAuthority> authorities, Object claim) {
+		if (claim instanceof Collection<?> roles) {
+			for (Object role : roles) {
+				if (role instanceof String name && name.matches("[A-Za-z0-9_-]+")) {
+					authorities.add(new SimpleGrantedAuthority("ROLE_" + name.toUpperCase(Locale.ROOT)));
+				}
+			}
+		}
+	}
+}

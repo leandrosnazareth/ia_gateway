@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org"
+     th:replace="~{fragments/layout :: layout('Início', 'home', ${isAdmin}, ~{::pageContent})}">
+<section th:fragment="pageContent">
+  <div class="title">
+    <div>
+      <h1 th:text="${'Olá, ' + firstName + '!'}">Olá!</h1>
+      <p>Escolha um ambiente autorizado para começar ou retome uma conversa.</p>
+    </div>
+  </div>
+
+  <section aria-labelledby="destinos-title">
+    <div class="title"><div><h2 id="destinos-title">Ambientes de IA</h2>
+      <p>Disponibilidade e acesso são definidos pelo servidor.</p></div></div>
+    <div class="grid portal-destinations">
+      <article class="box destination" th:each="destination : ${destinations}">
+        <span class="sq" aria-hidden="true">AI</span>
+        <span class="destination-copy">
+          <strong th:text="${destination.name}">Ambiente</strong>
+          <small th:text="${destination.description}">Descrição do ambiente</small>
+        </span>
+        <span class="badge gray" th:text="${destination.status}">Indisponível</span>
+      </article>
+    </div>
+  </section>
+
+  <div class="grid portal-two-columns">
+    <section class="box" aria-labelledby="recentes-title">
+      <h2 class="portal-card-title" id="recentes-title">Conversas recentes</h2>
+      <div th:replace="~{fragments/state :: status('unavailable', 'Histórico indisponível', 'O serviço de conversas ainda não está integrado. Nenhum histórico foi carregado.')}"></div>
+    </section>
+    <section class="box" aria-labelledby="atalhos-title">
+      <h2 class="portal-card-title" id="atalhos-title">Acesso e proteção</h2>
+      <div class="portal-shortcut">
+        <span class="sq" aria-hidden="true">i</span>
+        <span><strong>Seu acesso</strong><small>As permissões são verificadas pelo servidor em cada solicitação.</small></span>
+      </div>
+      <div class="portal-shortcut">
+        <span class="sq green" aria-hidden="true">✓</span>
+        <span><strong>Proteção de dados</strong><small>A análise de mensagens estará disponível com a integração do serviço.</small></span>
+      </div>
+    </section>
+  </div>
+</section>
+</html>

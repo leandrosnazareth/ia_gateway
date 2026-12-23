@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org"
+     th:fragment="layout(pageTitle, activePage, isAdmin, content)">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101f3c">
+  <title th:text="${pageTitle + ' · ia_gateway'}">ia_gateway</title>
+  <link rel="icon" th:href="@{/mgs/marca.svg}">
+  <link rel="stylesheet" th:href="@{/mgs/css/admin.css}">
+  <link rel="stylesheet" th:href="@{/mgs/css/ui.css}">
+  <link rel="stylesheet" th:href="@{/mgs/css/tema.css}">
+  <link rel="stylesheet" th:href="@{/mgs/css/portal.css}">
+</head>
+<body>
+  <a class="skip" href="#conteudo">Ir para o conteúdo</a>
+  <div id="layout">
+    <aside id="side" aria-label="Navegação principal">
+      <a class="brand" th:href="@{/}" aria-label="ia_gateway · Início">
+        <img th:src="@{/mgs/marca.svg}" width="36" height="40" alt="">
+        <span>ia_gateway</span>
+      </a>
+      <nav aria-label="Áreas do sistema">
+        <div class="cap" th:if="${!isAdmin}">Colaborador</div>
+        <a th:href="@{/}" th:attr="aria-current=${activePage == 'home'} ? 'page' : null"
+           th:classappend="${activePage == 'home'} ? 'on' : ''">Início</a>
+        <div th:if="${isAdmin}">
+          <div class="cap">Administração</div>
+          <a th:href="@{/admin}" th:attr="aria-current=${activePage == 'admin'} ? 'page' : null"
+             th:classappend="${activePage == 'admin'} ? 'on' : ''">Visão geral</a>
+          <span class="portal-menu-disabled" aria-disabled="true">Colaboradores <small>Em breve</small></span>
+          <span class="portal-menu-disabled" aria-disabled="true">IAs e agentes <small>Em breve</small></span>
+          <span class="portal-menu-disabled" aria-disabled="true">Proteção de dados <small>Em breve</small></span>
+          <span class="portal-menu-disabled" aria-disabled="true">Auditoria e relatórios <small>Em breve</small></span>
+          <span class="portal-menu-disabled" aria-disabled="true">Dispositivos e configurações <small>Em breve</small></span>
+        </div>
+      </nav>
+      <div class="portal-profile">
+        <span class="avatar" aria-hidden="true" th:text="${userInitials}">?</span>
+        <span class="portal-profile-copy">
+          <strong th:text="${displayName}">Usuário autenticado</strong>
+          <small th:text="${isAdmin} ? 'Administrador' : 'Colaborador'">Colaborador</small>
+        </span>
+      </div>
+    </aside>
+    <div class="main">
+      <header>
+        <div class="row"><span class="mut">ia_gateway</span><span aria-hidden="true">/</span>
+          <b th:text="${pageTitle}">Início</b>
+        </div>
+        <div class="row"><span class="mut" th:text="${displayName}">Usuário autenticado</span></div>
+      </header>
+      <main id="conteudo" tabindex="-1">
+        <th:block th:replace="${content}"></th:block>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

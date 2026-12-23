@@ -1,0 +1,103 @@
+[hidden]{display:none!important}
+body{--ink:#112142;--line:#dae2ee;--chromeheight:100px}
+#login{display:grid;min-height:100dvh;grid-template-columns:46% 54%;background:white}
+.splash{isolation:isolate;position:relative;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;background:radial-gradient(ellipse at 60% 50%,#2355ad 0%,#132e68 48%,#0b183a 89%);padding:clamp(30px,4vw,70px) clamp(32px,5vw,84px);color:white}
+.splash:before{content:"";position:absolute;inset:0;background:radial-gradient(#9dc3ff45 .85px,transparent 1px) 0 0/21px 21px;mask-image:linear-gradient(transparent 4%,black 45%,transparent 85%);z-index:-1}
+.splash .brand{padding:0;font-size:27px}
+.splash h1{font-size:clamp(32px,3.3vw,54px);letter-spacing:-1.7px;line-height:1.13;font-weight:630;margin-bottom:16px}
+.splash p{font-size:16px;line-height:1.6;color:#ccdcf7;max-width:460px}
+.art{width:100%;display:grid;place-items:center;flex:1;position:relative;min-height:230px}
+.art>svg{width:124%;height:100%;max-height:510px;position:absolute}
+.loginArea{padding:36px;display:grid;place-items:center}
+.authBox{width:min(100%,440px);min-width:0}
+.authBox h1{font-size:clamp(26px,2.3vw,36px);margin:18px 0 7px;letter-spacing:-1px}
+.authBox h3{margin:23px 0 10px;font-size:14px}
+.profileBtn{display:flex;gap:13px;text-align:left;justify-content:flex-start;width:100%;margin:8px 0;padding:12px 15px;border-radius:11px;min-height:66px}
+.profileBtn b{font-size:15px;display:block}
+.profileBtn small,.account small{font-size:13px;font-weight:450;display:block}
+.profileBtn.selected{border-color:#315cdb;box-shadow:0 0 0 1px #315cdb;background:#f3f7ff}
+.profileBtn .radio{height:17px;width:17px;margin-left:auto;border-radius:50%;border:1.5px solid #b7c4d8;flex-shrink:0}
+.selected .radio{border:5px solid #2655d8}
+.loginInputs{display:grid;grid-template-columns:1.45fr 1fr;gap:12px;margin:21px 0}
+.loginInputs label{font-size:14px;font-weight:600}
+.loginInputs input{width:100%;min-width:0;background:#f5f7fb;margin-top:6px;color:#435471;cursor:default;height:44px;font-weight:400}
+.loginInputs label{min-width:0}
+.enter{width:100%;height:49px;font-size:16px}
+.authBox .note{font-size:13px;color:#596e8b;text-align:center;line-height:1.55;margin-top:15px}
+#browser{height:100dvh;display:flex;flex-direction:column}
+#chrome{z-index:5;position:relative;box-shadow:0 2px 8px #1024500c;flex-shrink:0}
+.tabbar,.toolbar,.tabs,.tab,.tab button,.identity,.account{display:flex;align-items:center}
+.tabbar{background:var(--ink);height:45px;padding:0 14px;gap:14px;color:white}
+.tabbar .brand{font-size:17px;padding:0;gap:7px;white-space:nowrap}
+.tabbar .brand svg{width:23px}
+.tabs{gap:3px;overflow:auto;align-self:flex-end;scrollbar-width:none;flex:1}
+.tab{min-width:120px;width:185px;color:#dce6f8;justify-content:space-between;border-radius:9px 9px 0 0}
+.tab:hover{background:#263b60}
+.tab.active{background:white;color:var(--ink)}
+.tab button,.buttonIcon,.topBtn,.addTab{border:0;background:none;color:inherit;font-weight:500;min-height:32px;white-space:nowrap;padding:6px 10px;font-size:14px}
+.tab button:first-child{justify-content:start;flex:1;height:37px;font-weight:600;padding-right:0}
+.tab button.closeTab{padding:3px 6px;min-height:26px;margin-right:2px}
+.closeTab:hover,.addTab:hover{background:#809bcc44}
+.addTab{padding:8px}
+.demoText{font-size:13px;font-weight:500;color:#c9d6ef;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.toolbar{background:white;border-bottom:1px solid var(--line);height:55px;gap:7px;padding:0 15px}
+.url{background:#f0f3f8;display:flex;align-items:center;gap:9px;height:36px;flex:1;color:#324663;min-width:0;border-radius:20px;padding:0 15px;font-size:14px}
+.url span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.url svg{color:#137466}
+.buttonIcon{padding:7px}.topBtn:hover,.buttonIcon:hover,.account:hover{background:#edf2fa}
+.buttonIcon:disabled{opacity:.32;cursor:default;background:transparent}
+.topBtn{font-weight:600;color:#2655d8}
+.account{padding:3px 8px;border:0;font-size:14px;line-height:1.2;text-align:left;gap:9px}
+.account .avatar{width:32px;height:32px}
+#surface,#admin{overflow:auto;flex:1;position:relative}
+#admin aside,#admin .veil{top:var(--chromeheight)}
+#admin header{height:55px}
+#admin main{padding-top:22px}
+.start{max-width:1100px;width:92%;margin:auto;padding:clamp(28px,5vh,56px) 0 35px}
+.start h1{font-size:clamp(28px,3vw,39px);letter-spacing:-1.4px;margin:0 0 7px}
+.start p{font-size:16px}
+.shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:26px 0}
+.shortcut{display:flex;flex-direction:column;align-items:start;justify-content:start;gap:15px;padding:21px 20px;border-radius:15px;border:1px solid #dae3ef;box-shadow:0 2px 4px #10225004;transition:.15s;text-align:left}
+.shortcut:hover{border-color:#739ff1;background:white;box-shadow:0 6px 18px #23529c14;transform:translateY(-2px)}
+.shortcut strong{font-size:19px;letter-spacing:-.5px}
+.shortcut small{display:block;font-weight:400;font-size:14px;padding-top:4px}
+.shortcut .between{width:100%}.appIcon{display:inline-grid;place-items:center;flex-shrink:0;border-radius:26%;overflow:hidden}.appIcon svg{width:100%;height:100%}
+.startCols{display:grid;grid-template-columns:1.35fr 1fr;gap:20px}
+.start .box{padding:23px}.start .box h2{margin-bottom:11px}
+.entry{border:0;border-radius:0;border-bottom:1px solid #e8edf6;width:100%;justify-content:flex-start;text-align:left;padding:16px 0;font-size:15px;gap:13px}
+.entry:hover{background:transparent;color:var(--blue)}
+.entry small{display:block;font-size:13px;font-weight:450;margin-top:4px}
+.entry:last-child{border:0;padding-bottom:2px}
+.entry .sq{flex-shrink:0}
+.chatShell{display:grid;grid-template-columns:254px 1fr;height:100%;background:white}
+.hist{background:#f5f7fb;border-right:1px solid #e3e8f2;display:flex;flex-direction:column;min-height:0;overflow:auto;padding:23px 15px;gap:6px}
+.hist .cap{margin-left:7px;font-size:12px;color:#627593;letter-spacing:1px}
+.hist button:not(.primary){font-size:14px;border:0;background:none;justify-content:start;text-align:left;line-height:1.4;font-weight:500}
+.hist button.chosen,.hist button:not(.primary):hover{background:#e2e9fa;color:#1e459e}
+.hist .meter{margin-top:auto;padding:18px 8px 0;font-size:14px}
+.chatMain{display:flex;flex-direction:column;min-width:0;min-height:0}
+.chatHead{border-bottom:1px solid #e6ebf3;padding:14px 25px;flex-wrap:wrap}
+.chatHead .row{gap:10px}
+.stream{overflow-y:auto;flex:1;padding:22px 6%}
+.messages,.composer{max-width:810px;width:100%;margin:auto}
+.message{margin:0 0 19px;line-height:1.6;overflow-wrap:anywhere}
+.message .bubble{padding:12px 18px;border-radius:18px 18px 3px;background:#edf2fb;width:fit-content;max-width:86%;margin-left:auto}
+.answer{display:flex;align-items:flex-start;gap:12px}.answer strong{font-size:15px}
+.answer .answerText{margin:4px 0 0;white-space:pre-line}
+.composerWrap{padding:8px 5% 15px;background:white}
+.examples{display:flex;gap:6px;align-items:center;margin-bottom:10px;overflow:auto;scrollbar-width:thin}
+.examples button{font-size:13px;border-radius:18px;min-height:32px;padding:6px 11px;white-space:nowrap}
+.examples button.chosen{background:#eaf1ff;border-color:#aec6fb;color:#214eba}
+.entryBox{border:1px solid #c5d2e7;border-radius:15px;padding:14px 17px;box-shadow:0 5px 15px #2447800c}
+.entryBox p{color:#152744;font-size:16px;line-height:1.5;margin:9px 0 13px;min-height:42px}
+.entryBox .between{flex-wrap:wrap}.entryBox small{font-size:13px}
+.info{margin-top:10px;color:#5b6e8c;text-align:center;font-size:13px}
+.accessError{max-width:510px;margin:12vh auto;padding:30px}.accessError h2{margin:15px 0 8px}.accessError button{margin-top:22px}
+#toast{z-index:10}.roleSwitch{margin-top:16px}
+@media(max-width:1000px){.shortcuts{gap:10px}.shortcut{padding:15px}.chatShell{grid-template-columns:200px 1fr}.profileBtn{padding:9px 10px}.loginArea{padding:26px}.demoText{display:none}.shortcut .badge{font-size:12px}.shortcut .appIcon{width:38px!important;height:38px!important}.startCols{grid-template-columns:1fr 1fr}}
+@media(max-width:820px){#login{display:flex;flex-direction:column}.splash{padding:16px 24px}.splash .art,.splash>div:last-child{display:none}.splash .brand{font-size:21px}.splash .brand svg{height:30px;width:30px}.loginArea{flex:1;padding:24px 20px}.shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}.startCols{grid-template-columns:1fr}.account>div,.topBtn span,.tabbar .brand div{display:none}.tabbar,.toolbar{gap:4px;padding:0 8px}.url{font-size:13px;padding:0 10px}.chatShell{display:flex;flex-direction:column}.hist{flex-direction:row;padding:5px 10px;flex-shrink:0;align-items:center;gap:3px;border-bottom:1px solid var(--line)}.hist button{white-space:nowrap;font-size:13px!important;min-height:32px;padding:6px 10px}.hist .cap,.hist .meter{display:none}.chatMain{flex:1}.chatHead{padding:10px 14px}.chatHead h2{font-size:16px}.stream{padding:15px 4%}.composerWrap{padding:6px 3% 10px}.entryBox{padding:10px 13px}.entryBox p{font-size:15px;margin:6px 0 9px;min-height:0}.info{font-size:12px}.start .box{padding:16px}.topBtn{padding:8px}.buttonIcon{padding:5px}.tab{width:auto}.accessError{margin:6vh 4%}.start p{font-size:15px}}
+@media(max-width:520px){.tabbar .brand,.navForward,.chatHead>.badge{display:none}.profileBtn{gap:8px}.loginInputs{grid-template-columns:1.4fr 1fr;gap:8px}.loginInputs input{padding:8px;font-size:13px}.shortcut{padding:13px;gap:10px}.shortcut small{font-size:13px}.shortcut .appIcon{width:32px!important;height:32px!important}.shortcut .badge{padding:3px 5px;font-size:12px}.shortcut strong{font-size:16px}.entryBox small{max-width:53%}.toolbar .account{padding:2px}.authBox h3{margin-top:15px}.tab .appIcon{display:none}.message{font-size:15px}.chatHead .sub{font-size:12px}.chatHead .appIcon{width:29px!important;height:29px!important}}
+@media(max-height:680px){.authBox h3,.authBox h1{margin-top:11px}.profileBtn{min-height:56px;margin:6px 0;padding:8px}.loginInputs{margin:13px 0}.loginArea{padding-top:18px;padding-bottom:18px}.chatShell{min-height:480px}.splash{padding-top:26px;padding-bottom:26px}}
+#admin .cap{margin-top:15px;margin-bottom:5px}#admin .brand{padding-bottom:18px}#admin aside button{padding:10px 12px}#admin aside .profile{padding-top:14px}
+@media(max-height:800px){#admin aside{padding-top:13px;padding-bottom:14px}#admin aside button{padding:7px 12px;min-height:34px}#admin .brand{padding-bottom:12px}#admin .cap{margin-top:9px}#admin aside .profile{padding-top:8px}}
+button:disabled{cursor:default;opacity:.6}

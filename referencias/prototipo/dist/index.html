@@ -1,0 +1,7 @@
+<!doctype html><html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#112143">
+<title>MGS AI · Navegador corporativo</title>
+<link rel="stylesheet" href="admin.css"><link rel="stylesheet" href="browser.css"><link rel="stylesheet" href="workspace.css"></head>
+<body><div id="login"></div><div id="browser" hidden><div id="chrome"></div><section id="surface"></section><section id="admin" hidden><div id="cover" onclick="menu(false)"></div><aside id="side"></aside><div class="main"><header><div class="row"><button id="menu" class="link" onclick="menu(true)" aria-label="Abrir menu">☰</button><span class="crumb mut">Administração　/　</span><b id="crumb">Visão geral</b></div><div class="row"><span class="badge blue">Demonstração</span><button class="link mut" onclick="reset()" id="reset">Reiniciar</button></div></header><main id="out"></main></div></section></div><dialog id="modal"></dialog><div role="status" class="toast hidden" id="toast"></div>
+<script src="admin.js"></script><script src="workspace.js"></script><script src="agents.js"></script><script src="attachments.js"></script><script src="browser.js"></script></body></html>

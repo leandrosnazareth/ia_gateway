@@ -1,0 +1,11 @@
+name: mgs-ai
+
+services:
+  mgs-ai:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mgs-ai-prototipo:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MGS_AI_PORT:-8080}:80"

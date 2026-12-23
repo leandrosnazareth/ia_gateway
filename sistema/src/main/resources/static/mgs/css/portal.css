@@ -1,0 +1,30 @@
+.portal-state{display:flex;align-items:flex-start;gap:14px;margin-bottom:18px}
+.portal-state h2{margin-bottom:4px}
+.portal-state p{max-width:760px}
+.portal-state .state-mark{display:grid;place-items:center;width:36px;height:36px;flex:0 0 auto;border-radius:10px;background:#eaf0ff;color:#2655d8;font-weight:700}
+.portal-state.error .state-mark{background:#fff0f1;color:#b43344}
+.portal-state.loading .state-mark{background:#eef2f8;color:#586984}
+.portal-destinations{grid-template-columns:repeat(3,minmax(0,1fr))}
+.destination{display:flex;align-items:center;gap:13px;padding:17px 19px}
+.destination .sq{width:40px;height:40px;border-radius:11px}
+.destination .destination-copy{min-width:0;flex:1}
+.destination strong,.destination small{display:block}
+.destination strong{margin-bottom:3px}
+.destination small{font-size:13px}
+.destination .badge{white-space:nowrap}
+.portal-two-columns{grid-template-columns:1.5fr 1fr}
+.portal-card-title{margin-bottom:14px}
+.portal-shortcut{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--border)}
+.portal-shortcut .sq{width:34px;height:34px;border-radius:9px}
+.portal-shortcut span:last-child{min-width:0}
+.portal-shortcut strong,.portal-shortcut small{display:block}
+.portal-shortcut small{margin-top:2px}
+.portal-profile{margin-top:auto;padding:16px 7px 4px;display:flex;align-items:center;gap:10px;border-top:1px solid #ffffff26;color:#fff}
+.portal-profile .avatar{background:#2a4471;color:#e4eefd}
+.portal-profile small{display:block;color:#a9bade;font-size:13px}
+.portal-profile-copy{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.portal-profile-copy strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.portal-menu-disabled{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin:2px 0;padding:12px 14px;color:#8e9db7;font-size:15px}
+.portal-menu-disabled small{font-size:11px;color:#91a6c9}
+@media(max-width:1050px){.portal-destinations{grid-template-columns:repeat(2,minmax(0,1fr))}.portal-two-columns{grid-template-columns:1fr}}
+@media(max-width:700px){.portal-destinations{grid-template-columns:1fr}.portal-state{padding:17px}.portal-state p{font-size:14px}}
