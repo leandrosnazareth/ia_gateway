@@ -46,6 +46,7 @@ public class LlamaInferenceController {
 			case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
 			case TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
 			case BUSY -> HttpStatus.TOO_MANY_REQUESTS;
+			case CREDITS_EXHAUSTED -> HttpStatus.PAYMENT_REQUIRED;
 		};
 		ResponseEntity.BodyBuilder response = ResponseEntity.status(status);
 		if (ex.getReason() == InferenceException.Reason.BUSY) {
