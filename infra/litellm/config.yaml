@@ -1,0 +1,20 @@
+# Configuração do LiteLLM do ia_gateway.
+# O alias llama-local aponta somente ao Ollama do servidor separado.
+# Não declare fallbacks nem outro destino para este alias: falha do Llama local
+# nunca pode virar chamada a Gemini, nuvem ou outra rota externa.
+# Os valores abaixo vêm de variáveis de ambiente. Não grave segredos aqui.
+
+model_list:
+  - model_name: llama-local
+    litellm_params:
+      # Exemplo de valor de OLLAMA_MODEL_ID: ollama_chat/<nome-do-modelo>
+      model: os.environ/OLLAMA_MODEL_ID
+      # Exemplo de valor de OLLAMA_BASE_URL: http://host-do-ollama:11434
+      api_base: os.environ/OLLAMA_BASE_URL
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+
+litellm_settings:
+  # Não registrar o texto de mensagens e respostas.
+  turn_off_message_logging: true

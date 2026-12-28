@@ -1,0 +1,18 @@
+# Gateway de inferência do ia_gateway. Sobe somente o LiteLLM.
+# O Ollama roda em um servidor separado e é indicado por OLLAMA_BASE_URL.
+# A versão da imagem deve ser a homologada pelo projeto: defina LITELLM_IMAGE_TAG
+# no ambiente ou em infra/.env. Não use a tag latest.
+
+services:
+  litellm:
+    image: ghcr.io/berriai/litellm:${LITELLM_IMAGE_TAG:?defina LITELLM_IMAGE_TAG com a versão homologada}
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    ports:
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - ./litellm/config.yaml:/app/config.yaml:ro
+    environment:
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:?defina OLLAMA_BASE_URL}
+      OLLAMA_MODEL_ID: ${OLLAMA_MODEL_ID:?defina OLLAMA_MODEL_ID}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?defina LITELLM_MASTER_KEY}
+    restart: unless-stopped

@@ -11,6 +11,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
 import com.leandrosnazareth.sistema.collaborator.AuthenticatedEmployeeLookup;
+import com.leandrosnazareth.sistema.inference.LlamaGatewayHealth;
 import com.leandrosnazareth.sistema.permissions.LlamaAccessAuthorizationService;
 
 @Controller
@@ -18,11 +19,14 @@ public class PortalController {
 
 	private final AuthenticatedEmployeeLookup authenticatedEmployeeLookup;
 	private final LlamaAccessAuthorizationService llamaAccessAuthorizationService;
+	private final LlamaGatewayHealth llamaGatewayHealth;
 
 	PortalController(AuthenticatedEmployeeLookup authenticatedEmployeeLookup,
-			LlamaAccessAuthorizationService llamaAccessAuthorizationService) {
+			LlamaAccessAuthorizationService llamaAccessAuthorizationService,
+			LlamaGatewayHealth llamaGatewayHealth) {
 		this.authenticatedEmployeeLookup = authenticatedEmployeeLookup;
 		this.llamaAccessAuthorizationService = llamaAccessAuthorizationService;
+		this.llamaGatewayHealth = llamaGatewayHealth;
 	}
 
 	@GetMapping("/")
@@ -44,12 +48,16 @@ public class PortalController {
 				"Integração indisponível"),
 			new Destination("Claude pessoal", "Conta e site pessoal", null,
 				"Integração indisponível"),
-			new Destination("Llama local", "Destino interno com Ollama",
-				llamaAllowed ? "Acesso liberado" : "Acesso não liberado",
-				"Integração indisponível"),
+			llamaDestination(llamaAllowed),
 			new Destination("Gemini corporativo", "Destino corporativo", null,
 				"Integração indisponível")
 		);
+	}
+
+	private Destination llamaDestination(boolean llamaAllowed) {
+		return new Destination("Llama local", "Destino interno com Ollama",
+			llamaAllowed ? "Acesso liberado" : "Acesso não liberado",
+			llamaGatewayHealth.isAvailable() ? "Integração disponível" : "Integração indisponível");
 	}
 
 	@GetMapping("/admin")

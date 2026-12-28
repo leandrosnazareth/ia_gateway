@@ -22,7 +22,8 @@
         <span class="badge" th:if="${destination.accessStatus != null}"
               th:classappend="${destination.accessStatus == 'Acesso liberado'} ? ' green' : ' gray'"
               th:text="${destination.accessStatus}">Acesso não liberado</span>
-        <span class="badge gray" th:text="${destination.availabilityStatus}">Integração indisponível</span>
+        <span class="badge" th:classappend="${destination.availabilityStatus == 'Integração disponível'} ? ' green' : ' gray'"
+              th:text="${destination.availabilityStatus}">Integração indisponível</span>
       </article>
     </div>
   </section>
