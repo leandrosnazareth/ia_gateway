@@ -205,6 +205,9 @@ class LlamaInferenceMvcTests {
 				"{\"mensagem\":\"oi\",\"model\":\"outro\"}", true))
 			.andExpect(status().isBadRequest());
 		mockMvc.perform(send(subject,
+				"{\"mensagem\":\"oi\",\"max_tokens\":99999}", true))
+			.andExpect(status().isBadRequest());
+		mockMvc.perform(send(subject,
 				"{\"mensagem\":\"oi\",\"url\":\"http://exemplo.invalido\"}", true))
 			.andExpect(status().isBadRequest());
 

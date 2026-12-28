@@ -15,7 +15,7 @@ class LlamaGatewayHealthTest {
 	private static InferenceProperties properties() {
 		return new InferenceProperties("http://exemplo.invalido", null, "llama-local",
 			Duration.ofSeconds(1), Duration.ofSeconds(1), Duration.ofSeconds(1),
-			Duration.ofSeconds(30), 4000);
+			Duration.ofSeconds(30), 4000, 2, 1, 10, Duration.ofSeconds(10), 1024);
 	}
 
 	@Test

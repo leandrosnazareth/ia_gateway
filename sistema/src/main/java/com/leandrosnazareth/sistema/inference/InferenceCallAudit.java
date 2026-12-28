@@ -33,6 +33,9 @@ public class InferenceCallAudit {
 	@Column(name = "duration_ms", nullable = false)
 	private long durationMs;
 
+	@Column(name = "queue_wait_ms", nullable = false)
+	private long queueWaitMs;
+
 	@Column(name = "correlation_id", nullable = false, length = 64)
 	private String correlationId;
 
@@ -42,12 +45,14 @@ public class InferenceCallAudit {
 	protected InferenceCallAudit() {}
 
 	public InferenceCallAudit(Long employeeId, String destinationKey, String modelAlias,
-			String result, long durationMs, String correlationId, OffsetDateTime occurredAt) {
+			String result, long durationMs, long queueWaitMs, String correlationId,
+			OffsetDateTime occurredAt) {
 		this.employeeId = employeeId;
 		this.destinationKey = destinationKey;
 		this.modelAlias = modelAlias;
 		this.result = result;
 		this.durationMs = durationMs;
+		this.queueWaitMs = queueWaitMs;
 		this.correlationId = correlationId;
 		this.occurredAt = occurredAt;
 	}
@@ -58,6 +63,7 @@ public class InferenceCallAudit {
 	public String getModelAlias() { return modelAlias; }
 	public String getResult() { return result; }
 	public long getDurationMs() { return durationMs; }
+	public long getQueueWaitMs() { return queueWaitMs; }
 	public String getCorrelationId() { return correlationId; }
 	public OffsetDateTime getOccurredAt() { return occurredAt; }
 }

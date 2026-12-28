@@ -73,7 +73,7 @@ class LiteLlmClientTest {
 
 	private static InferenceProperties properties(String baseUrl, Duration read) {
 		return new InferenceProperties(baseUrl, "chave-ficticia", "llama-local",
-			Duration.ofSeconds(1), read, Duration.ofSeconds(1), Duration.ofSeconds(30), 4000);
+			Duration.ofSeconds(1), read, Duration.ofSeconds(1), Duration.ofSeconds(30), 4000, 2, 1, 10, Duration.ofSeconds(10), 1024);
 	}
 
 	@Test
@@ -87,6 +87,7 @@ class LiteLlmClientTest {
 		String body = bodies.get(0);
 		assertTrue(body.contains("\"model\":\"llama-local\""), body);
 		assertTrue(body.contains("\"stream\":false"), body);
+		assertTrue(body.contains("\"max_tokens\":1024"), body);
 	}
 
 	@Test

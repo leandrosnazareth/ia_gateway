@@ -64,6 +64,7 @@ public class LiteLlmClient implements GatewayClient {
 		Map<String, Object> body = Map.of(
 			"model", properties.modelAlias(),
 			"stream", false,
+			"max_tokens", properties.maxResponseTokens(),
 			"messages", List.of(Map.of("role", "user", "content", message)));
 		try {
 			Map<?, ?> response = inferenceClient.post()

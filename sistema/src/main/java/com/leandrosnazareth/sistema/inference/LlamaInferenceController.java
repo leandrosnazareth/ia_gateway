@@ -45,8 +45,13 @@ public class LlamaInferenceController {
 			case INVALID_MESSAGE -> HttpStatus.BAD_REQUEST;
 			case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
 			case TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
+			case BUSY -> HttpStatus.TOO_MANY_REQUESTS;
 		};
-		return ResponseEntity.status(status)
+		ResponseEntity.BodyBuilder response = ResponseEntity.status(status);
+		if (ex.getReason() == InferenceException.Reason.BUSY) {
+			response.header("Retry-After", "5");
+		}
+		return response
 			.body(Map.of("erro", ex.getReason().name(), "correlacao", ex.getCorrelation()));
 	}
 }

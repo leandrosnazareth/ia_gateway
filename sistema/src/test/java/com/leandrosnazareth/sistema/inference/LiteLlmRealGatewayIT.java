@@ -22,7 +22,7 @@ class LiteLlmRealGatewayIT {
 		InferenceProperties properties = new InferenceProperties(
 			System.getenv("IA_GATEWAY_REAL_URL"), System.getenv("IA_GATEWAY_REAL_KEY"),
 			"llama-local", Duration.ofSeconds(3), Duration.ofSeconds(120), Duration.ofSeconds(5),
-			Duration.ofSeconds(30), 4000);
+			Duration.ofSeconds(30), 4000, 2, 1, 10, Duration.ofSeconds(10), 1024);
 		LiteLlmClient client = new LiteLlmClient(properties);
 
 		assertTrue(client.isHealthy());
