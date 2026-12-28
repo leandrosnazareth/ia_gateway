@@ -19,7 +19,10 @@
           <strong th:text="${destination.name}">Ambiente</strong>
           <small th:text="${destination.description}">Descrição do ambiente</small>
         </span>
-        <span class="badge gray" th:text="${destination.status}">Indisponível</span>
+        <span class="badge" th:if="${destination.accessStatus != null}"
+              th:classappend="${destination.accessStatus == 'Acesso liberado'} ? ' green' : ' gray'"
+              th:text="${destination.accessStatus}">Acesso não liberado</span>
+        <span class="badge gray" th:text="${destination.availabilityStatus}">Integração indisponível</span>
       </article>
     </div>
   </section>

@@ -10,22 +10,46 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
+import com.leandrosnazareth.sistema.collaborator.AuthenticatedEmployeeLookup;
+import com.leandrosnazareth.sistema.permissions.LlamaAccessAuthorizationService;
+
 @Controller
 public class PortalController {
 
-	private static final List<Destination> DESTINATIONS = List.of(
-		new Destination("ChatGPT pessoal", "Conta e site pessoal", "Integração indisponível"),
-		new Destination("Gemini pessoal", "Conta e site pessoal", "Integração indisponível"),
-		new Destination("Claude pessoal", "Conta e site pessoal", "Integração indisponível"),
-		new Destination("Llama local", "Destino interno com Ollama", "Integração indisponível"),
-		new Destination("Gemini corporativo", "Destino corporativo", "Integração indisponível")
-	);
+	private final AuthenticatedEmployeeLookup authenticatedEmployeeLookup;
+	private final LlamaAccessAuthorizationService llamaAccessAuthorizationService;
+
+	PortalController(AuthenticatedEmployeeLookup authenticatedEmployeeLookup,
+			LlamaAccessAuthorizationService llamaAccessAuthorizationService) {
+		this.authenticatedEmployeeLookup = authenticatedEmployeeLookup;
+		this.llamaAccessAuthorizationService = llamaAccessAuthorizationService;
+	}
 
 	@GetMapping("/")
 	String home(Authentication authentication, Model model) {
 		addIdentity(authentication, model);
-		model.addAttribute("destinations", DESTINATIONS);
+		model.addAttribute("destinations", destinations(authentication));
 		return "portal/home";
+	}
+
+	private List<Destination> destinations(Authentication authentication) {
+		var employee = authenticatedEmployeeLookup.find(authentication);
+		boolean llamaAllowed = employee
+			.map(record -> llamaAccessAuthorizationService.isAllowed(record.getId()))
+			.orElse(false);
+		return List.of(
+			new Destination("ChatGPT pessoal", "Conta e site pessoal", null,
+				"Integração indisponível"),
+			new Destination("Gemini pessoal", "Conta e site pessoal", null,
+				"Integração indisponível"),
+			new Destination("Claude pessoal", "Conta e site pessoal", null,
+				"Integração indisponível"),
+			new Destination("Llama local", "Destino interno com Ollama",
+				llamaAllowed ? "Acesso liberado" : "Acesso não liberado",
+				"Integração indisponível"),
+			new Destination("Gemini corporativo", "Destino corporativo", null,
+				"Integração indisponível")
+		);
 	}
 
 	@GetMapping("/admin")
@@ -56,5 +80,6 @@ public class PortalController {
 		model.addAttribute("isAdmin", isAdmin);
 	}
 
-	private record Destination(String name, String description, String status) {}
+	private record Destination(String name, String description, String accessStatus,
+			String availabilityStatus) {}
 }

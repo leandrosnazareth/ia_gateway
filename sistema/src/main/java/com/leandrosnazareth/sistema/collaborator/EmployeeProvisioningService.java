@@ -40,6 +40,14 @@ public class EmployeeProvisioningService {
 		}
 	}
 
+	public Employee provisionLocalDevelopmentUser(String username) {
+		if (username == null || username.isBlank()) {
+			throw new IllegalArgumentException("Local development username must not be blank");
+		}
+		String subject = "local-dev:" + username.trim();
+		return provisionInTransaction(subject, username.trim(), null, null);
+	}
+
 	private Employee provisionInTransaction(String subject, String displayName,
 			String email, String department) {
 		return transactions.execute(status -> {

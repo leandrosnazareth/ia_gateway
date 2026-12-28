@@ -1,0 +1,23 @@
+﻿{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "ia_gateway: iniciar local (login de desenvolvimento)",
+      "request": "launch",
+      "mainClass": "com.leandrosnazareth.sistema.SistemaApplication",
+      "projectName": "sistema",
+      "cwd": "${workspaceFolder}/sistema",
+      "console": "integratedTerminal",
+      "env": {
+        "SPRING_PROFILES_ACTIVE": "local,dev-login",
+        "DEV_LOGIN_USERNAME": "admin.local"
+      },
+      "serverReadyAction": {
+        "pattern": "Started SistemaApplication.*",
+        "uriFormat": "http://localhost:8080",
+        "action": "openExternally"
+      }
+    }
+  ]
+}

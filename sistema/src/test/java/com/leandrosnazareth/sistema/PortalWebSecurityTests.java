@@ -16,6 +16,9 @@ import org.thymeleaf.context.Context;
 
 import com.leandrosnazareth.sistema.collaborator.Employee;
 import com.leandrosnazareth.sistema.collaborator.EmployeeRepository;
+import com.leandrosnazareth.sistema.permissions.EmployeePermission;
+import com.leandrosnazareth.sistema.permissions.EmployeePermissionId;
+import com.leandrosnazareth.sistema.permissions.EmployeePermissionRepository;
 import com.leandrosnazareth.sistema.permissions.LlamaAccessAuthorizationService;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -41,6 +44,9 @@ class PortalWebSecurityTests {
 	private EmployeeRepository employeeRepository;
 
 	@Autowired
+	private EmployeePermissionRepository employeePermissionRepository;
+
+	@Autowired
 	private LlamaAccessAuthorizationService llamaAccessAuthorizationService;
 
 	@Test
@@ -60,6 +66,28 @@ class PortalWebSecurityTests {
 
 		mockMvc.perform(get("/admin").with(user("colaborador.teste").roles("USER")))
 			.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void homeShowsPersistedLlamaPermissionSeparatelyFromUnavailableIntegration() throws Exception {
+		String subject = "home.allowed-" + UUID.randomUUID();
+		Employee employee = employeeRepository.saveAndFlush(employee(subject, "Colaborador autorizado"));
+		employeePermissionRepository.saveAndFlush(new EmployeePermission(
+			new EmployeePermissionId(employee.getId(), LlamaAccessAuthorizationService.DESTINATION),
+			true, null, OffsetDateTime.now()));
+
+		mockMvc.perform(get("/").with(SecurityMockMvcRequestPostProcessors.oidcLogin()
+			.idToken(token -> token.subject(subject))))
+			.andExpect(status().isOk())
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Acesso liberado")))
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Integração indisponível")));
+	}
+
+	@Test
+	void homeDeniesLlamaAccessWhenAuthenticatedIdentityHasNoLocalEmployeeRecord() throws Exception {
+		mockMvc.perform(get("/").with(user("identidade.sem-registro").roles("USER")))
+			.andExpect(status().isOk())
+			.andExpect(content().string(org.hamcrest.Matchers.containsString("Acesso não liberado")));
 	}
 
 	@Test
@@ -108,7 +136,9 @@ class PortalWebSecurityTests {
 				.param("employeeId", target.getId().toString())
 				.param("allowed", "true")
 				.param("justification", "Concessao de teste MVC")
-				.with(user(adminSubject).roles("ADMIN"))
+				.with(SecurityMockMvcRequestPostProcessors.oidcLogin()
+					.idToken(token -> token.subject(adminSubject))
+					.authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN")))
 				.with(SecurityMockMvcRequestPostProcessors.csrf()))
 			.andExpect(status().is3xxRedirection());
 		assertTrue(llamaAccessAuthorizationService.isAllowed(target.getId()));
@@ -119,7 +149,9 @@ class PortalWebSecurityTests {
 				.param("employeeId", noCsrfTarget.getId().toString())
 				.param("allowed", "true")
 				.param("justification", "Requisicao sem token" )
-				.with(user(adminSubject).roles("ADMIN")))
+				.with(SecurityMockMvcRequestPostProcessors.oidcLogin()
+					.idToken(token -> token.subject(adminSubject))
+					.authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN"))))
 			.andExpect(status().isForbidden());
 		assertTrue(!llamaAccessAuthorizationService.isAllowed(noCsrfTarget.getId()));
 

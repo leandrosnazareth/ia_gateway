@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar · ia_gateway</title>
+  <link rel="icon" href="/mgs/marca.svg">
+  <link rel="stylesheet" href="/mgs/css/admin.css">
+  <link rel="stylesheet" href="/mgs/css/ui.css">
+  <link rel="stylesheet" href="/mgs/css/tema.css">
+  <link rel="stylesheet" href="/mgs/css/portal.css">
+</head>
+<body>
+  <main id="conteudo" style="max-width: 28rem; margin: 10vh auto; padding: 2rem;">
+    <h1>Entrar no ia_gateway</h1>
+    <p>Acesso local de desenvolvimento.</p>
+    <p role="alert" th:if="${param.error}">Usuário ou senha inválidos.</p>
+    <form th:action="@{/login}" method="post">
+      <label for="username">Usuário</label>
+      <input id="username" name="username" type="text" value="admin.local" autocomplete="username" required>
+      <label for="password">Senha</label>
+      <input id="password" name="password" type="password" value="admin" autocomplete="current-password" required>
+      <button type="submit">Entrar</button>
+    </form>
+  </main>
+</body>
+</html>

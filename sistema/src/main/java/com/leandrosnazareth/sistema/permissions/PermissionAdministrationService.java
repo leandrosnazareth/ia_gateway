@@ -8,6 +8,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.leandrosnazareth.sistema.collaborator.AuthenticatedEmployeeLookup;
 import com.leandrosnazareth.sistema.collaborator.Employee;
 import com.leandrosnazareth.sistema.collaborator.EmployeeRepository;
 
@@ -15,13 +16,16 @@ import com.leandrosnazareth.sistema.collaborator.EmployeeRepository;
 public class PermissionAdministrationService {
 
 	private final EmployeeRepository employeeRepository;
+	private final AuthenticatedEmployeeLookup authenticatedEmployeeLookup;
 	private final EmployeePermissionRepository permissionRepository;
 	private final PermissionChangeAuditRepository auditRepository;
 
 	public PermissionAdministrationService(EmployeeRepository employeeRepository,
+			AuthenticatedEmployeeLookup authenticatedEmployeeLookup,
 			EmployeePermissionRepository permissionRepository,
 			PermissionChangeAuditRepository auditRepository) {
 		this.employeeRepository = employeeRepository;
+		this.authenticatedEmployeeLookup = authenticatedEmployeeLookup;
 		this.permissionRepository = permissionRepository;
 		this.auditRepository = auditRepository;
 	}
@@ -37,7 +41,7 @@ public class PermissionAdministrationService {
 			throw new IllegalArgumentException("Justification must contain 1 to 1000 characters");
 		}
 
-		Employee administrator = employeeRepository.findByOidcSubject(actor.getName())
+		Employee administrator = authenticatedEmployeeLookup.find(actor)
 			.orElseThrow(() -> new IllegalArgumentException("Administrator is not registered locally"));
 		Employee target = employeeRepository.findById(targetEmployeeId)
 			.orElseThrow(() -> new IllegalArgumentException("Target employee does not exist"));

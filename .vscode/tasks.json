@@ -1,0 +1,20 @@
+﻿{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "ia_gateway: iniciar local pelo Maven",
+      "type": "shell",
+      "command": "${workspaceFolder}\\sistema\\mvnw.cmd",
+      "args": ["spring-boot:run"],
+      "options": {
+        "cwd": "${workspaceFolder}\\sistema",
+        "env": {
+          "JAVA_HOME": "C:\\Program Files\\Java\\jdk-21.0.10",
+          "SPRING_PROFILES_ACTIVE": "local,dev-login",
+          "DEV_LOGIN_USERNAME": "admin.local"
+        }
+      },
+      "problemMatcher": []
+    }
+  ]
+}
